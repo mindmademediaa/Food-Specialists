@@ -2653,9 +2653,26 @@ export default function App() {
 
   // Part 4: Community Premium Profiles List
   // Show all Premium Users who have completed profile and set profileVisibility !== false
+  // Explicitly hide "mindmade media" so it is invisible to all users in Communities
+  const isHiddenFromCommunities = (u: Partial<HubUser> | null | undefined): boolean => {
+    if (!u) return true;
+    const normName = (u.name || '').trim().toLowerCase();
+    const compactName = normName.replace(/\s+/g, '');
+    const normEmail = (u.email || '').trim().toLowerCase();
+    if (
+      normName.includes('mindmade media') ||
+      compactName.includes('mindmademedia') ||
+      normEmail.includes('mindmademedia')
+    ) {
+      return true;
+    }
+    return false;
+  };
+
   const paidCommunityMembers = useMemo<HubUser[]>(() => {
     const list = users.filter(
       (u) =>
+        !isHiddenFromCommunities(u) &&
         isMemberPremiumActive(u) &&
         u.profileVisibility !== false &&
         Boolean(u.uid && u.name.trim())
@@ -2664,6 +2681,7 @@ export default function App() {
       isCurrentUserPaid &&
       myProfile.uid &&
       myProfile.name.trim() &&
+      !isHiddenFromCommunities(myProfile) &&
       !list.some((u) => u.uid === myProfile.uid)
     ) {
       return [

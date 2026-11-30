@@ -513,18 +513,31 @@ export const NutritionSuiteTool: React.FC<NutritionSuiteToolProps> = ({
 }) => {
   const savedNut = toolsData?.nutrition;
   const hasFullPaidAccess = Boolean(isUserPaid || user.isAdmin);
+  const FREE_PATIENT_LIMIT = 10;
 
   // ==========================================================================
-  // TOP-LEVEL 2 TABS FOR PAID MEMBERS:
+  // TOP-LEVEL 2 TABS (Free up to 10 patient entries in Hospital Suite; Paid for 11+):
   // Tab 1: 'assessment' (Patient Details & Visual Flow)
   // Tab 2: 'directory' (Patients Directory & Visit History — Day/Week/Month)
   // ==========================================================================
   const [activeMainTab, setActiveMainTab] =
     useState<NutritionMainTab>('assessment');
 
-  // Saved Patients Directory State (Text-only storage for Paid Users)
-  const [patientLogs, setPatientLogs] = useState<NutritionPatientRecord[]>(() =>
-    (savedNut?.patientLogs || []).map((rec, idx) => ({
+  // Saved Patients Directory State (Free up to 10 entries; Unlimited for Paid Users)
+  const [patientLogs, setPatientLogs] = useState<NutritionPatientRecord[]>(() => {
+    let sourceLogs = savedNut?.patientLogs || [];
+    if (sourceLogs.length === 0 && typeof window !== 'undefined') {
+      try {
+        const cached = window.localStorage.getItem('fsp_nutrition_patient_logs_v1');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed)) sourceLogs = parsed;
+        }
+      } catch {
+        // ignore localStorage read errors
+      }
+    }
+    return sourceLogs.map((rec, idx) => ({
       ...rec,
       patientCode: rec.patientCode || `FSP-PT-${1001 + idx}`,
       updatedAtIso: rec.updatedAtIso || new Date().toISOString(),
@@ -548,8 +561,8 @@ export const NutritionSuiteTool: React.FC<NutritionSuiteToolProps> = ({
                 prescriptionNotes: rec.prescriptionNotes || ''
               }
             ]
-    }))
-  );
+    }));
+  });
 
   // ==========================================================================
   // UNIFIED INPUTS IN TAB 1 (STEP 1)
@@ -925,9 +938,9 @@ export const NutritionSuiteTool: React.FC<NutritionSuiteToolProps> = ({
     setChatInput('');
   };
 
-  // Save Personal Health & Nutrition Tracker Data (Paid Cloud Directory Feature)
+  // Save Personal Health & Nutrition Tracker Data
   const handleSaveHealthTracker = async () => {
-    if (!hasFullPaidAccess) {
+    if (!hasFullPaidAccess && patientLogs.length >= FREE_PATIENT_LIMIT) {
       onOpenPremiumModal();
       return;
     }
@@ -989,15 +1002,11 @@ export const NutritionSuiteTool: React.FC<NutritionSuiteToolProps> = ({
   };
 
   // ==========================================================================
-  // PAID MEMBER HOSPITAL-GRADE PATIENT SAVE & FOLLOW-UP VISIT HISTORY UPDATER
+  // HOSPITAL-GRADE PATIENT SAVE & FOLLOW-UP VISIT HISTORY UPDATER
+  // Free up to 10 Patient Entries (FREE_PATIENT_LIMIT = 10); Paid Membership required for 11+ entries!
   // Automatically matches returning patients by Loaded ID, Patient Code, or Mobile No.!
   // ==========================================================================
   const handleSavePatientRecord = async () => {
-    if (!hasFullPaidAccess) {
-      onOpenPremiumModal();
-      return;
-    }
-
     const patientNameClean = fullNameInput.trim() || 'Patient';
     const cleanContact = patientContactInput.trim();
     const cleanCode =
@@ -1028,6 +1037,20 @@ export const NutritionSuiteTool: React.FC<NutritionSuiteToolProps> = ({
       }
       return false;
     });
+
+    // Enforce 10-entry free tier limit when adding a NEW patient record (11th+ entry requires Paid Membership)
+    if (
+      !hasFullPaidAccess &&
+      existingIdx < 0 &&
+      patientLogs.length >= FREE_PATIENT_LIMIT
+    ) {
+      setSaveSuccessMsg(
+        `Free limit of ${FREE_PATIENT_LIMIT} patient entries reached (${patientLogs.length}/${FREE_PATIENT_LIMIT}). Upgrade to Paid Membership for unlimited patient entries!`
+      );
+      setTimeout(() => setSaveSuccessMsg(null), 5000);
+      onOpenPremiumModal();
+      return;
+    }
 
     const existingRecord = existingIdx >= 0 ? patientLogs[existingIdx] : null;
     const recordId = existingRecord ? existingRecord.id : `pat-${Date.now()}`;
@@ -1126,6 +1149,17 @@ export const NutritionSuiteTool: React.FC<NutritionSuiteToolProps> = ({
     setActiveLoadedPatientId(recordId);
     setPatientCodeInput(finalPatientCode);
 
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(
+          'fsp_nutrition_patient_logs_v1',
+          JSON.stringify(updatedPatients)
+        );
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+
     const updatedToolsData: UserToolsData = {
       ...toolsData,
       nutrition: {
@@ -1151,10 +1185,14 @@ export const NutritionSuiteTool: React.FC<NutritionSuiteToolProps> = ({
       console.error('Patient directory cloud save error:', err);
     }
 
+    const freeQuotaNote = !hasFullPaidAccess
+      ? ` (${updatedPatients.length}/${FREE_PATIENT_LIMIT} free entries used)`
+      : '';
+
     setSaveSuccessMsg(
       existingRecord
-        ? `Returning Patient "${patientNameClean}" (${finalPatientCode}) updated — Visit #${newVisitEntry.visitNumber} added to Patient History!`
-        : `New Patient "${patientNameClean}" saved with Unique ID ${finalPatientCode} (Visit #1 logged in Patients Directory)!`
+        ? `Returning Patient "${patientNameClean}" (${finalPatientCode}) updated — Visit #${newVisitEntry.visitNumber} added to Patient History!${freeQuotaNote}`
+        : `New Patient "${patientNameClean}" saved with Unique ID ${finalPatientCode} (Visit #1 logged in Patients Directory)!${freeQuotaNote}`
     );
     setTimeout(() => setSaveSuccessMsg(null), 4500);
   };
@@ -1223,6 +1261,14 @@ export const NutritionSuiteTool: React.FC<NutritionSuiteToolProps> = ({
 
   // Clear form to log a brand-new patient
   const handleStartNewPatient = () => {
+    if (!hasFullPaidAccess && patientLogs.length >= FREE_PATIENT_LIMIT) {
+      setSaveSuccessMsg(
+        `Free limit of ${FREE_PATIENT_LIMIT} patient entries reached (${patientLogs.length}/${FREE_PATIENT_LIMIT}). Upgrade to Paid Membership to add more patients!`
+      );
+      setTimeout(() => setSaveSuccessMsg(null), 5000);
+      onOpenPremiumModal();
+      return;
+    }
     const nextCode = generateNextPatientCode(patientLogs);
     setActiveLoadedPatientId(null);
     setPatientCodeInput(nextCode);
@@ -1255,6 +1301,17 @@ export const NutritionSuiteTool: React.FC<NutritionSuiteToolProps> = ({
     setPatientLogs(updatedPatients);
     if (activeLoadedPatientId === recordId) {
       setActiveLoadedPatientId(null);
+    }
+
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(
+          'fsp_nutrition_patient_logs_v1',
+          JSON.stringify(updatedPatients)
+        );
+      } catch {
+        // ignore storage errors
+      }
     }
 
     const updatedToolsData: UserToolsData = {
@@ -1690,373 +1747,59 @@ export const NutritionSuiteTool: React.FC<NutritionSuiteToolProps> = ({
   }, [indexes.bmi]);
 
   // ==========================================================================
-  // TIER 1: FREE USER INTERFACE
-  // Free users ONLY see Basic BMI Calculator + Daily Calorie Target, Protein, Carbs & Healthy Fats!
-  // They cannot download PDFs or access the Hospital Patient Directory & Full Clinical Tool.
-  // ==========================================================================
-  if (!hasFullPaidAccess) {
-    return (
-      <div className="space-y-5 pb-8">
-        {/* Free User Top Header */}
-        <div className="bg-gradient-to-r from-[#1A2138] via-[#105E9A] to-[#1673B8] rounded-[24px] p-4 sm:p-5 text-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[#DCE9F6] text-[10.5px] font-extrabold uppercase tracking-wider">
-                <Activity className="w-3.5 h-3.5" />
-                Basic BMI &amp; Daily Macro Calculator (Free Member View)
-              </span>
-              <h2 className="text-lg sm:text-xl font-extrabold mt-1">
-                Basic BMI Index &amp; Daily Calorie / Macro Calculator
-              </h2>
-              <p className="text-xs text-[#EBF4FC] mt-0.5">
-                Calculate your Body Mass Index (BMI), Daily Calorie Target, Daily Protein, Daily Carbs &amp; Healthy Fats.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={onOpenPremiumModal}
-              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1A2138] text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm cursor-pointer transition-colors"
-            >
-              <Crown className="w-4 h-4" />
-              <span>Upgrade for Full Clinical &amp; Hospital Patient Suite</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Basic Body Details Input Card for Free Users */}
-        <div className="bg-white border-[1.5px] border-[#D2DEEA] rounded-[24px] p-4 sm:p-5 shadow-xs space-y-4">
-          <div className="border-b border-[#E4EDF7] pb-3">
-            <h3 className="text-sm sm:text-base font-extrabold text-[#1A2138]">
-              Enter Your Basic Body Details
-            </h3>
-            <p className="text-[11px] text-[#5A6C84]">
-              Your BMI Index, Daily Calorie Target, Protein, Carbs &amp; Healthy Fats update automatically below
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-            <div>
-              <label className="block text-[11px] font-extrabold text-[#1A2138] mb-1">
-                Age (Years)
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={ageInput}
-                onChange={(e) =>
-                  setAgeInput(e.target.value.replace(/[^0-9]/g, ''))
-                }
-                placeholder="e.g. 28"
-                className="w-full px-3 py-2.5 rounded-xl border border-[#D2DEEA] bg-[#F4F8FD] text-xs sm:text-sm font-bold text-[#1A2138] focus:outline-none focus:border-[#1673B8]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-extrabold text-[#1A2138] mb-1">
-                Gender
-              </label>
-              <select
-                value={genderInput}
-                onChange={(e) => setGenderInput(e.target.value as GenderOption)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[#D2DEEA] bg-[#F4F8FD] text-xs sm:text-sm font-bold text-[#1A2138] focus:outline-none focus:border-[#1673B8]"
-              >
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-extrabold text-[#1A2138]">
-                  Height ({heightUnit === 'cm' ? 'cm' : 'ft / in'})
-                </label>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setHeightUnit((u) => (u === 'cm' ? 'feet' : 'cm'))
-                  }
-                  className="text-[10px] font-extrabold text-[#1673B8] underline cursor-pointer"
-                >
-                  Switch to {heightUnit === 'cm' ? 'Feet/Inches' : 'cm'}
-                </button>
-              </div>
-              {heightUnit === 'cm' ? (
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={heightCmInput}
-                  onChange={(e) =>
-                    setHeightCmInput(e.target.value.replace(/[^0-9.]/g, ''))
-                  }
-                  placeholder="e.g. 172"
-                  className="w-full px-3 py-2.5 rounded-xl border border-[#D2DEEA] bg-[#F4F8FD] text-xs sm:text-sm font-bold text-[#1A2138] focus:outline-none focus:border-[#1673B8]"
-                />
-              ) : (
-                <div className="grid grid-cols-2 gap-1.5">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={heightFeetInput}
-                    onChange={(e) =>
-                      setHeightFeetInput(e.target.value.replace(/[^0-9]/g, ''))
-                    }
-                    placeholder="Feet (5)"
-                    className="w-full px-2.5 py-2.5 rounded-xl border border-[#D2DEEA] bg-[#F4F8FD] text-xs font-bold text-[#1A2138]"
-                  />
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={heightInchesInput}
-                    onChange={(e) =>
-                      setHeightInchesInput(
-                        e.target.value.replace(/[^0-9]/g, '')
-                      )
-                    }
-                    placeholder="Inches (8)"
-                    className="w-full px-2.5 py-2.5 rounded-xl border border-[#D2DEEA] bg-[#F4F8FD] text-xs font-bold text-[#1A2138]"
-                  />
-                </div>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-extrabold text-[#1A2138] mb-1">
-                Current Weight (kg)
-              </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={weightKgInput}
-                onChange={(e) =>
-                  setWeightKgInput(e.target.value.replace(/[^0-9.]/g, ''))
-                }
-                placeholder="e.g. 74"
-                className="w-full px-3 py-2.5 rounded-xl border-2 border-[#1673B8] bg-[#F0F6FC] text-xs sm:text-sm font-extrabold text-[#1A2138] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-extrabold text-[#1A2138] mb-1">
-                Activity Level
-              </label>
-              <select
-                value={activityLevel}
-                onChange={(e) =>
-                  setActivityLevel(e.target.value as ActivityLevelOption)
-                }
-                className="w-full px-3 py-2.5 rounded-xl border border-[#D2DEEA] bg-[#F4F8FD] text-xs sm:text-sm font-bold text-[#1A2138] focus:outline-none focus:border-[#1673B8]"
-              >
-                <option value="Sedentary">Sedentary (Desk Job)</option>
-                <option value="Lightly Active">Lightly Active (1–2 days/wk)</option>
-                <option value="Moderately Active">Moderately Active (3–5 days/wk)</option>
-                <option value="Very Active">Very Active (Daily Exercise)</option>
-                <option value="Athlete">Athlete (Intense Training)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-extrabold text-[#1A2138] mb-1">
-                Primary Goal
-              </label>
-              <select
-                value={goal}
-                onChange={(e) => setGoal(e.target.value as GoalOption)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[#D2DEEA] bg-[#F4F8FD] text-xs sm:text-sm font-bold text-[#1A2138] focus:outline-none focus:border-[#1673B8]"
-              >
-                <option value="Lose Weight">Lose Weight</option>
-                <option value="Maintain Weight">Maintain Healthy Weight</option>
-                <option value="Gain Weight">Gain Weight</option>
-                <option value="Gain Muscle">Build Muscle</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* Basic BMI Result & 4 Daily Macros Card for Free Users */}
-        <div className="bg-white border-[1.5px] border-[#D2DEEA] rounded-[24px] p-4 sm:p-5 shadow-xs space-y-4">
-          <h3 className="text-sm sm:text-base font-extrabold text-[#1A2138] border-b border-[#E4EDF7] pb-2.5">
-            Your Basic BMI Index &amp; Daily Macro Targets
-          </h3>
-
-          <div className="p-4 rounded-2xl bg-[#F4F8FD] border border-[#D2DEEA] space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-[11px] font-bold text-[#5A6C84] uppercase">
-                  Your Body Mass Index (BMI)
-                </span>
-                <div className="flex items-baseline gap-2 mt-0.5">
-                  <span className="text-3xl font-extrabold text-[#1A2138]">
-                    {indexes.bmi}
-                  </span>
-                  <span className="text-xs font-bold text-[#5A6C84]">kg/m²</span>
-                </div>
-              </div>
-              <span
-                className="px-3 py-1 rounded-full text-xs font-extrabold"
-                style={{
-                  backgroundColor: indexes.bmiBadgeBg,
-                  color: indexes.bmiBadgeText
-                }}
-              >
-                {indexes.bmiStatus}
-              </span>
-            </div>
-
-            <div className="space-y-1.5 pt-1">
-              <div className="relative h-3.5 w-full rounded-full overflow-hidden flex">
-                <div className="w-1/4 bg-sky-400" />
-                <div className="w-1/4 bg-[#1673B8]" />
-                <div className="w-1/4 bg-amber-500" />
-                <div className="w-1/4 bg-red-500" />
-                <div
-                  className="absolute top-0 bottom-0 w-1.5 bg-[#1A2138] border border-white rounded-full shadow-md"
-                  style={{ left: `calc(${bmiPointerPct}% - 3px)` }}
-                />
-              </div>
-              <div className="grid grid-cols-4 text-[10px] font-bold text-[#5A6C84] text-center">
-                <span>Under (&lt;18.5)</span>
-                <span className="text-[#1673B8] font-extrabold">
-                  Normal (18.5–24.9)
-                </span>
-                <span>Over (25–29.9)</span>
-                <span>Obese (30+)</span>
-              </div>
-            </div>
-          </div>
-
-          {/* ONLY 4 BASIC MACRO CARDS FOR FREE USERS */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3.5 rounded-2xl bg-[#EBF4FC] border border-[#BBD6EE]">
-              <div className="text-[10.5px] font-bold text-[#105E9A] uppercase">
-                Daily Calorie Target
-              </div>
-              <div className="text-xl font-extrabold text-[#1A2138] mt-1">
-                {indexes.dailyCaloriesNeeded} kcal
-              </div>
-              <div className="text-[10px] font-bold text-[#1673B8]">
-                For: {profile.goal}
-              </div>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-[#F4F8FD] border border-[#D2DEEA]">
-              <div className="text-[10.5px] font-bold text-[#5A6C84] uppercase">
-                Daily Protein
-              </div>
-              <div className="text-xl font-extrabold text-[#1A2138] mt-1">
-                {indexes.targetProteinG} g
-              </div>
-              <div className="text-[10px] text-[#1673B8] font-bold">
-                Muscle &amp; Repair
-              </div>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-[#F4F8FD] border border-[#D2DEEA]">
-              <div className="text-[10.5px] font-bold text-[#5A6C84] uppercase">
-                Daily Carbs
-              </div>
-              <div className="text-xl font-extrabold text-[#1A2138] mt-1">
-                {indexes.targetCarbsG} g
-              </div>
-              <div className="text-[10px] text-[#5A6C84] font-semibold">
-                Daily Energy
-              </div>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-[#F4F8FD] border border-[#D2DEEA]">
-              <div className="text-[10.5px] font-bold text-[#5A6C84] uppercase">
-                Healthy Fats
-              </div>
-              <div className="text-xl font-extrabold text-[#1A2138] mt-1">
-                {indexes.targetFatG} g
-              </div>
-              <div className="text-[10px] text-[#5A6C84] font-semibold">
-                Hormone Balance
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Locked Paid Nutritionist & Hospital Patient Suite Upgrade Card */}
-        <div className="bg-gradient-to-br from-[#1A2138] to-[#105E9A] rounded-[24px] p-5 sm:p-6 text-white shadow-md space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-1.5 max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[11px] font-extrabold uppercase">
-                <Lock className="w-3.5 h-3.5" />
-                Paid Member Exclusive • Full Clinical &amp; Hospital Nutritionist Suite
-              </span>
-              <h3 className="text-base sm:text-lg font-extrabold">
-                Unlock Full Clinical Body Composition, Hospital Patient Directory &amp; PDF Reports
-              </h3>
-              <p className="text-xs text-blue-100 leading-relaxed">
-                Free members only have access to Basic BMI &amp; Daily Macros. Upgrade to Paid Membership to unlock the complete Nutritionist &amp; Hospital Management Suite:
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={onOpenPremiumModal}
-              className="px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-[#1A2138] text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-md cursor-pointer shrink-0"
-            >
-              <Crown className="w-4 h-4" />
-              <span>Upgrade to Paid Member</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-            <div className="p-3 rounded-xl bg-white/10 border border-white/15">
-              <div className="font-extrabold text-amber-200">
-                1. Hospital Patient Directory
-              </div>
-              <p className="text-[11px] text-blue-100 mt-0.5">
-                Save unlimited patients with Unique Patient ID &amp; Mobile search, follow-up visit history, and Day / Week / Month logs.
-              </p>
-            </div>
-            <div className="p-3 rounded-xl bg-white/10 border border-white/15">
-              <div className="font-extrabold text-amber-200">
-                2. Full Clinical Body Factors
-              </div>
-              <p className="text-[11px] text-blue-100 mt-0.5">
-                Body Fat %, Lean Muscle Mass, Visceral Risk (WHR/WtHR), Frame Size, Metabolic Age, TBW, BSA &amp; Daily Vitamin RDAs.
-              </p>
-            </div>
-            <div className="p-3 rounded-xl bg-white/10 border border-white/15">
-              <div className="font-extrabold text-amber-200">
-                3. Prescription &amp; PDF Reports
-              </div>
-              <p className="text-[11px] text-blue-100 mt-0.5">
-                Write patient prescriptions, get Condition Food Guides, chat with the AI Dietitian, and download branded PDF Reports.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // ==========================================================================
-  // TIER 2: PAID MEMBER FULL CLINICAL & HOSPITAL PATIENT SUITE (WITH 2 TABS)
+  // FULL CLINICAL & HOSPITAL PATIENT SUITE (FREE UP TO 10 PATIENT ENTRIES, PAID FOR 11+)
   // ==========================================================================
   return (
     <div className="space-y-5 pb-8">
       {/* =====================================================================
-          TOP HEADER BANNER + 2-TAB SWITCHER FOR PAID MEMBERS
+          TOP HEADER BANNER + 2-TAB SWITCHER (10 FREE ENTRIES IN HOSPITAL SUITE)
          ===================================================================== */}
       <div className="bg-gradient-to-r from-[#1A2138] via-[#105E9A] to-[#1673B8] rounded-[24px] p-4 sm:p-5 text-white shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[#DCE9F6] text-[10.5px] font-extrabold uppercase tracking-wider">
-              <Activity className="w-3.5 h-3.5" />
-              Full Clinical Nutrition &amp; Hospital Patient Management Suite
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[#DCE9F6] text-[10.5px] font-extrabold uppercase tracking-wider">
+                <Activity className="w-3.5 h-3.5" />
+                Full Clinical Nutrition &amp; Hospital Patient Management Suite
+              </span>
+              {!hasFullPaidAccess ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-100 text-[10.5px] font-extrabold">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
+                  Hospital Suite Free up to {FREE_PATIENT_LIMIT} Entries (
+                  {Math.min(patientLogs.length, FREE_PATIENT_LIMIT)}/
+                  {FREE_PATIENT_LIMIT} Used)
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10.5px] font-extrabold">
+                  <Crown className="w-3.5 h-3.5 text-amber-300" />
+                  Paid Member • Unlimited Patient Entries &amp; PDF Reports
+                </span>
+              )}
+            </div>
             <h2 className="text-lg sm:text-xl font-extrabold mt-1">
               Clinical Body Composition, Patient Prescription &amp; Hospital Directory
             </h2>
             <p className="text-xs text-[#EBF4FC] mt-0.5">
-              Use Tab 1 to enter patient details &amp; view their full visual report, or switch to Tab 2 to search returning patients by Mobile No. / Patient ID and manage Day, Week &amp; Month records.
+              {!hasFullPaidAccess
+                ? `Log and manage up to ${FREE_PATIENT_LIMIT} patient entries for FREE in the Hospital Suite (${Math.max(0, FREE_PATIENT_LIMIT - patientLogs.length)} free entries remaining). Paid Membership is required for more than ${FREE_PATIENT_LIMIT} patient entries.`
+                : 'Use Tab 1 to enter patient details & view their full visual report, or switch to Tab 2 to search returning patients by Mobile No. / Patient ID and manage Day, Week & Month records.'}
             </p>
           </div>
+
+          {!hasFullPaidAccess && (
+            <button
+              type="button"
+              onClick={onOpenPremiumModal}
+              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1A2138] text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm cursor-pointer transition-colors shrink-0"
+            >
+              <Crown className="w-4 h-4" />
+              <span>
+                {patientLogs.length >= FREE_PATIENT_LIMIT
+                  ? '10/10 Limit Reached • Upgrade for More Entries'
+                  : 'Upgrade for 10+ Unlimited Entries & PDF'}
+              </span>
+            </button>
+          )}
         </div>
 
         {/* TWO MAIN TABS BAR */}
@@ -2085,7 +1828,11 @@ export const NutritionSuiteTool: React.FC<NutritionSuiteToolProps> = ({
           >
             <Users className="w-4 h-4 text-[#1673B8]" />
             <span>
-              Tab 2: Patients Directory &amp; History ({patientLogs.length})
+              Tab 2: Hospital Patients Directory (
+              {!hasFullPaidAccess
+                ? `${Math.min(patientLogs.length, FREE_PATIENT_LIMIT)}/${FREE_PATIENT_LIMIT} Free`
+                : patientLogs.length}
+              )
             </span>
           </button>
         </div>
@@ -2624,7 +2371,14 @@ export const NutritionSuiteTool: React.FC<NutritionSuiteToolProps> = ({
                     ? `Update Patient (${patientCodeInput}) & Log Visit #${
                         (activeLoadedPatient.visitHistory?.length || 1) + 1
                       }`
-                    : `Save Patient (${patientCodeInput}) to Directory`}
+                    : !hasFullPaidAccess &&
+                      patientLogs.length >= FREE_PATIENT_LIMIT
+                    ? `10/10 Free Entries Used — Upgrade to Save More Patients`
+                    : `Save Patient (${patientCodeInput}) to Directory${
+                        !hasFullPaidAccess
+                          ? ` (${patientLogs.length}/${FREE_PATIENT_LIMIT} Free)`
+                          : ''
+                      }`}
                 </span>
               </button>
 
@@ -3566,11 +3320,20 @@ export const NutritionSuiteTool: React.FC<NutritionSuiteToolProps> = ({
                   <Users className="w-5 h-5 text-[#60A5FA]" />
                 </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-[#1A2138]">
-                    Hospital Patients Directory &amp; Follow-Up History Log
-                  </h3>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm sm:text-base font-extrabold text-[#1A2138]">
+                      Hospital Patients Directory &amp; Follow-Up History Log
+                    </h3>
+                    {!hasFullPaidAccess && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 text-[10.5px] font-extrabold">
+                        Free Tier: {Math.min(patientLogs.length, FREE_PATIENT_LIMIT)} / {FREE_PATIENT_LIMIT} Entries Used
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[11px] text-[#5A6C84]">
-                    Search any returning patient by Mobile Number, Unique Report ID (e.g. FSP-PT-1001), or Name — organized Day-wise, Week-wise &amp; Month-wise
+                    {!hasFullPaidAccess
+                      ? `Up to ${FREE_PATIENT_LIMIT} patient entries are completely FREE. Paid Membership is required to add more than ${FREE_PATIENT_LIMIT} patient records.`
+                      : 'Search any returning patient by Mobile Number, Unique Report ID (e.g. FSP-PT-1001), or Name — organized Day-wise, Week-wise & Month-wise'}
                   </p>
                 </div>
               </div>
@@ -3578,13 +3341,31 @@ export const NutritionSuiteTool: React.FC<NutritionSuiteToolProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  if (!hasFullPaidAccess && patientLogs.length >= FREE_PATIENT_LIMIT) {
+                    onOpenPremiumModal();
+                    return;
+                  }
                   handleStartNewPatient();
                   setActiveMainTab('assessment');
                 }}
                 className="px-4 py-2 rounded-xl bg-[#1673B8] hover:bg-[#105E9A] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
-                <Plus className="w-4 h-4" />
-                <span>Add New Patient in Tab 1</span>
+                {!hasFullPaidAccess && patientLogs.length >= FREE_PATIENT_LIMIT ? (
+                  <>
+                    <Lock className="w-4 h-4" />
+                    <span>Upgrade for 11+ Patient Entries</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-4 h-4" />
+                    <span>
+                      Add New Patient in Tab 1
+                      {!hasFullPaidAccess
+                        ? ` (${patientLogs.length}/${FREE_PATIENT_LIMIT})`
+                        : ''}
+                    </span>
+                  </>
+                )}
               </button>
             </div>
 

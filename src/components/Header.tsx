@@ -154,9 +154,9 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="shrink-0 z-30 bg-white border-b border-[#D2DEEA] shadow-2xs">
       {/* Main Header Container — Full-Width Edge-to-Edge with Centered 1440px Website Alignment */}
-      <div className="max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-10 py-2 md:py-3 flex items-center justify-between gap-1.5 sm:gap-3 lg:gap-4 w-full">
+      <div className="max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-8 py-2 md:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2.5 lg:gap-3 w-full">
         {/* Left: Back Button + Brand Emblem + Brand Name */}
-        <div className="flex items-center gap-1.5 sm:gap-3.5 min-w-0 flex-1 sm:flex-initial">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
           {showBack && onBack && (
             <button
               type="button"
@@ -174,28 +174,61 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onHomeClick}
             aria-label="Food Science Portal Home"
             title="Food Science Portal"
-            className="flex items-center min-w-0 cursor-pointer text-left group"
+            className="flex items-center min-w-0 cursor-pointer text-left group shrink-0"
           >
             <img
               src={FS_PORTAL_LOGO_WIDE_DATA_URI}
               alt="Food Science Portal"
-              className="h-8 sm:h-10 md:h-11 w-auto max-w-[165px] sm:max-w-[215px] object-contain select-none transition-opacity group-hover:opacity-90"
+              className="h-8 sm:h-10 md:h-10 lg:h-11 w-auto max-w-[155px] sm:max-w-[185px] lg:max-w-[205px] object-contain select-none transition-opacity group-hover:opacity-90"
             />
           </button>
         </div>
 
+        {/* Center: Desktop Website Navigation Menu in the White Free Space Area in front of Logo */}
+        {onNavigateWebsiteSection && (
+          <nav
+            aria-label="Website Main Navigation"
+            className="hidden md:flex items-center justify-center gap-0.5 lg:gap-1 xl:gap-1.5 flex-1 min-w-0 px-1 lg:px-2 overflow-x-auto no-scrollbar"
+          >
+            {desktopNavItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeWebsiteNav === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onNavigateWebsiteSection(item.id)}
+                  className={`px-2 lg:px-2.5 xl:px-3 py-1.5 rounded-xl text-[11px] lg:text-xs font-extrabold inline-flex items-center gap-1 lg:gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                    isActive
+                      ? 'bg-[#1673B8] text-white shadow-2xs'
+                      : 'text-[#1A2138] hover:bg-[#EBF4FC] hover:text-[#1673B8]'
+                  }`}
+                >
+                  <Icon
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isActive
+                        ? 'text-white stroke-[2.3]'
+                        : 'text-[#1673B8] stroke-[2]'
+                    }`}
+                  />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
+
         {/* Right Actions: Desktop Quick Search Pill, Install App Button, Admin, Bell, User Avatar, 3-Dots Menu */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 shrink-0">
           {/* Desktop Inline Quick Search Button */}
           <button
             type="button"
             onClick={onSearchClick}
             title="Search Portal (Tools, Calculators, Trainings & Specialists)"
-            className="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F4F8FD] hover:bg-[#EBF4FC] border border-[#D2DEEA] text-slate-600 hover:text-[#1673B8] text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-xl bg-[#F4F8FD] hover:bg-[#EBF4FC] border border-[#D2DEEA] text-slate-600 hover:text-[#1673B8] text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
           >
             <Search className="w-3.5 h-3.5 text-[#1673B8] stroke-[2.3] shrink-0" />
-            <span className="hidden 2xl:inline">Search tools, courses, specialists...</span>
-            <span className="2xl:hidden">Search</span>
+            <span className="hidden xl:inline">Search</span>
           </button>
 
           {/* Install Mobile App Button (Shown on Website when not already running as installed standalone app) */}
@@ -204,7 +237,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onInstallAppClick}
               title="Download & Install Food Science Portal Mobile App"
-              className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-gradient-to-r from-[#1A2138] to-[#1673B8] hover:from-[#105E9A] hover:to-[#1673B8] text-white text-[10px] sm:text-xs font-extrabold flex items-center gap-1 sm:gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+              className="px-2 sm:px-2.5 lg:px-3 py-1 sm:py-1.5 rounded-xl bg-gradient-to-r from-[#1A2138] to-[#1673B8] hover:from-[#105E9A] hover:to-[#1673B8] text-white text-[10px] sm:text-xs font-extrabold flex items-center gap-1 sm:gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
               <Download className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-sky-200 shrink-0" />
               <span className="hidden sm:inline">Install App</span>
@@ -491,42 +524,6 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
       </div>
-
-      {/* Dedicated Second-Row Website Navigation Bar (Below Logo & Website Name on all tablet & desktop screens — zero overlap) */}
-      {onNavigateWebsiteSection && (
-        <nav
-          aria-label="Website Main Navigation"
-          className="hidden md:flex bg-[#F4F8FD] border-t border-[#D2DEEA]"
-        >
-          <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-2 flex flex-wrap items-center justify-center gap-1.5 xl:gap-2">
-            {desktopNavItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeWebsiteNav === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onNavigateWebsiteSection(item.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                    isActive
-                      ? 'bg-[#1673B8] text-white shadow-2xs'
-                      : 'text-[#1A2138] hover:bg-[#EBF4FC] hover:text-[#1673B8]'
-                  }`}
-                >
-                  <Icon
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      isActive
-                        ? 'text-white stroke-[2.3]'
-                        : 'text-[#1673B8] stroke-[2]'
-                    }`}
-                  />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      )}
 
       {/* Mobile Compact Search & Verify Certificate Row (Visible on mobile < 768px for Guests, Free & Paid Users) */}
       {(!hideSearchBar || onNavigateWebsiteSection) && (
