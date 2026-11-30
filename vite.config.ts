@@ -46,11 +46,13 @@ export default defineConfig(() => {
     },
     plugins: [react(), tailwindcss(), stampSwAndVersionPlugin(buildVersion)],
     resolve: {
+      dedupe: ['react', 'react-dom'],
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
     },
     optimizeDeps: {
+      entries: ['index.html', 'src/**/*.{ts,tsx}'],
       include: [
         'react',
         'react-dom',
@@ -62,6 +64,8 @@ export default defineConfig(() => {
         'firebase/auth',
         'firebase/firestore',
         'qrcode',
+        'jspdf',
+        'pdfjs-dist',
       ],
     },
     build: {

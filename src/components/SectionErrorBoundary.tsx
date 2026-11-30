@@ -35,11 +35,34 @@ export class SectionErrorBoundary extends React.Component<
       `[SectionErrorBoundary:${this.props.sectionName || 'Section'}]`,
       error
     );
+    const msg = String(
+      error instanceof Error ? error.message : error || ''
+    ).toLowerCase();
+    const isStaleViteDepOrChunkError =
+      msg.includes('invalid hook call') ||
+      msg.includes("cannot read properties of null (reading 'use") ||
+      msg.includes('failed to fetch dynamically imported module') ||
+      msg.includes('importing a module script failed');
+
+    if (isStaleViteDepOrChunkError && typeof window !== 'undefined') {
+      try {
+        const key = 'fsp_vite_dep_recovery_ts';
+        const last = Number(window.sessionStorage.getItem(key) || '0');
+        if (Date.now() - last > 15000) {
+          window.sessionStorage.setItem(key, String(Date.now()));
+          this.handleHardReload();
+        }
+      } catch {
+        // Ignore storage error
+      }
+    }
   }
 
   private handleRetry = () => {
     const msg = (this.state.errorMessage || '').toLowerCase();
     const isDynamicImportError =
+      msg.includes('invalid hook call') ||
+      msg.includes("cannot read properties of null (reading 'use") ||
       msg.includes('failed to fetch dynamically imported module') ||
       msg.includes('importing a module script failed') ||
       msg.includes('error loading dynamically imported module') ||

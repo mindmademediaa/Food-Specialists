@@ -215,11 +215,7 @@ const ShareTargetModal = lazyWithRetry(() =>
     default: m.ShareTargetModal
   }))
 );
-const QuestionOfTheDayCard = lazyWithRetry(() =>
-  import('./components/QuestionOfTheDayCard').then((m) => ({
-    default: m.QuestionOfTheDayCard
-  }))
-);
+import { QuestionOfTheDayCard } from './components/QuestionOfTheDayCard';
 
 const LazySectionFallback: React.FC<{ label?: string }> = ({
   label = 'Loading section...'
