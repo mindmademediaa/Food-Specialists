@@ -1160,11 +1160,11 @@ export const TrainingsAcademyView: React.FC<TrainingsAcademyViewProps> = ({
                 className={`flex items-start justify-between gap-2.5 min-w-0 ${demoBlurClass}`}
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <div className="w-12 h-12 sm:w-15 sm:h-15 rounded-xl border-2 border-[#1673B8] bg-white p-0.5 shadow-sm overflow-hidden flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 sm:w-15 sm:h-15 rounded-xl border-2 border-[#1673B8] bg-white p-1 shadow-sm overflow-hidden flex items-center justify-center shrink-0">
                     <img
                       src={FS_PORTAL_LOGO_DATA_URI}
-                      alt="Food Science Portal Logo"
-                      className="w-full h-full object-contain scale-105"
+                      alt="Food Science Portal Emblem"
+                      className="w-full h-full object-contain"
                     />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -1384,8 +1384,8 @@ export const TrainingsAcademyView: React.FC<TrainingsAcademyViewProps> = ({
                   <div className="w-10 h-10 rounded-lg border border-[#1673B8] bg-white flex items-center justify-center p-0.5 shrink-0 overflow-hidden shadow-2xs">
                     <img
                       src={FS_PORTAL_LOGO_DATA_URI}
-                      alt="Food Science Portal Logo"
-                      className="w-full h-full object-contain scale-105"
+                      alt="Food Science Portal Emblem"
+                      className="w-full h-full object-contain"
                     />
                   </div>
                   <div className="space-y-1">

@@ -135,11 +135,11 @@ export function drawPdfBrandLogo(
 
   doc.setFillColor(bgCol[0], bgCol[1], bgCol[2]);
   doc.setDrawColor(borderCol[0], borderCol[1], borderCol[2]);
-  doc.setLineWidth(0.5);
+  doc.setLineWidth(0.55);
   doc.roundedRect(x, y, sizeMm, sizeMm, radius, radius, 'FD');
 
   try {
-    const pad = Math.max(0.5, sizeMm * 0.03);
+    const pad = Math.max(0.55, sizeMm * 0.04);
     doc.addImage(
       FS_PORTAL_LOGO_DATA_URI,
       'PNG',
@@ -148,6 +148,10 @@ export function drawPdfBrandLogo(
       sizeMm - pad * 2,
       sizeMm - pad * 2
     );
+    // Re-stroke the outer rounded border so the square frame edges stay razor-sharp
+    doc.setDrawColor(borderCol[0], borderCol[1], borderCol[2]);
+    doc.setLineWidth(0.55);
+    doc.roundedRect(x, y, sizeMm, sizeMm, radius, radius, 'S');
   } catch {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(Math.max(9, sizeMm * 0.45));
