@@ -2378,6 +2378,85 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
              ===================================================================== */}
           {activeTab === 'menu' && (
             <div className="space-y-5">
+              {/* QUICK ADMIN WHATSAPP CONTACT NUMBER SETTING (FLOATING WHATSAPP ICON ON WEBSITE & APP) */}
+              <form
+                onSubmit={onSaveStorageConfig}
+                className="bg-white border-2 border-[#25D366] rounded-[24px] p-4 sm:p-5 shadow-xs space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-[#25D366] text-white flex items-center justify-center shadow-xs shrink-0">
+                      <svg
+                        className="w-5 h-5 fill-current"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.91-1.26-4.81-4.19-4.96-4.38-.14-.19-1.18-1.57-1.18-3 0-1.42.75-2.12 1.01-2.41.27-.29.59-.36.78-.36.2 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.02 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.14.27.1 1.7.8 1.99.95.29.15.48.22.56.34.07.12.07.7-.17 1.38z" />
+                      </svg>
+                    </div>
+                    <div>
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase tracking-wider">
+                        Live Floating WhatsApp Icon Setting
+                      </span>
+                      <h3 className="text-sm sm:text-base font-extrabold text-[#1A2138] mt-0.5">
+                        Admin Direct WhatsApp Number (Users Click WhatsApp Icon to Reach You)
+                      </h3>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
+                  <div className="flex-1">
+                    <label className="block text-xs font-extrabold text-[#1A2138] mb-1">
+                      Your Admin WhatsApp Number (e.g. +92 324 0906384 or 0324-0906384)
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        storageConfig.paymentGateway?.bankWhatsapp ??
+                        '+92 324 0906384'
+                      }
+                      onChange={(e) =>
+                        updatePaymentGateway({ bankWhatsapp: e.target.value })
+                      }
+                      placeholder="e.g. +92 324 0906384"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FBFF] border border-[#94B8D7] text-xs sm:text-sm font-extrabold text-[#1A2138] focus:outline-none focus:border-[#1673B8]"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <a
+                      href={`https://wa.me/${(() => {
+                        const raw = (
+                          storageConfig.paymentGateway?.bankWhatsapp ||
+                          '+92 324 0906384'
+                        ).replace(/[^\d]/g, '');
+                        if (!raw) return '923240906384';
+                        if (raw.startsWith('03') && raw.length === 11) {
+                          return `92${raw.slice(1)}`;
+                        }
+                        if (raw.startsWith('00')) return raw.slice(2);
+                        return raw;
+                      })()}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Test Link</span>
+                    </a>
+
+                    <button
+                      type="submit"
+                      className="px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors whitespace-nowrap"
+                    >
+                      <Check className="w-4 h-4 stroke-[2.5]" />
+                      <span>Save WhatsApp Number</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+
               <div className="bg-white border border-[#D2DEEA] rounded-[24px] p-5 shadow-xs space-y-4">
                 <div className="border-b border-[#D2DEEA] pb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -3175,6 +3254,28 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                 <span className="px-2.5 py-1 rounded-full bg-[#EBF4FC] text-[#105E9A] text-[11px] font-extrabold">
                   Live on App &amp; Website Footer
                 </span>
+              </div>
+
+              {/* 0. Direct Admin WhatsApp Contact Number (Floating WhatsApp Icon on Website & App) */}
+              <div className="p-3.5 rounded-2xl bg-emerald-50/70 border-2 border-[#25D366] space-y-2">
+                <label className="block text-xs font-extrabold text-[#1A2138]">
+                  Direct Admin WhatsApp Contact Number (For Floating WhatsApp Icon on Website &amp; App)
+                </label>
+                <input
+                  type="text"
+                  value={
+                    storageConfig.paymentGateway?.bankWhatsapp ??
+                    '+92 324 0906384'
+                  }
+                  onChange={(e) =>
+                    updatePaymentGateway({ bankWhatsapp: e.target.value })
+                  }
+                  placeholder="e.g. +92 324 0906384 or 0324-0906384"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-emerald-400 text-xs font-extrabold text-[#1A2138] focus:outline-none focus:border-[#1673B8]"
+                />
+                <p className="text-[11px] text-emerald-900 font-medium">
+                  When any visitor or user clicks the green WhatsApp icon on the website or mobile app, it opens a direct WhatsApp chat with this number.
+                </p>
               </div>
 
               {/* 1. WhatsApp Channel */}
