@@ -676,6 +676,17 @@ export const TrainingsAcademyView: React.FC<TrainingsAcademyViewProps> = ({
       certificateNumber: certNo
     };
     saveProgressHelper(selectedCourse, updated);
+    import('../lib/analyticsTracker')
+      .then((m) =>
+        m.trackAnalyticsExamAttempt({
+          courseId: selectedCourse.id,
+          courseTitle: selectedCourse.title,
+          scorePercentage: percentage,
+          passed,
+          distinction
+        })
+      )
+      .catch(() => {});
     setCopiedExamSummary(false);
     setViewMode('exam-result');
     if (typeof window !== 'undefined') {
@@ -771,6 +782,12 @@ export const TrainingsAcademyView: React.FC<TrainingsAcademyViewProps> = ({
     if (raw.length < 4) return;
     let cancelled = false;
     const timer = window.setTimeout(async () => {
+      import('../lib/analyticsTracker')
+        .then((m) => {
+          m.trackAnalyticsSearchQuery(raw, 'certificate-verify');
+          m.trackAnalyticsConversionAction('certificate_verify');
+        })
+        .catch(() => {});
       try {
         const upper = raw.toUpperCase();
         const lower = raw.toLowerCase();

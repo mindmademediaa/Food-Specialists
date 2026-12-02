@@ -349,6 +349,49 @@
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "uid", "isGuest", "userName", "userPlan", "requestType", "pageContext", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "VisitorAnalyticsSession": {
+      "title": "VisitorAnalyticsSession",
+      "description": "Real-time website and app visitor analytics session tracking countries, cities, stay time, search queries, exam attempts, pages/tools visited, device/OS, and traffic sources for Admin Control Panel",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 120 },
+        "visitorId": { "type": "string", "maxLength": 120 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "userEmail": { "type": "string", "maxLength": 200 },
+        "isGuest": { "type": "boolean" },
+        "isPaidUser": { "type": "boolean" },
+        "isReturningVisitor": { "type": "boolean" },
+        "countryCode": { "type": "string", "maxLength": 16 },
+        "countryName": { "type": "string", "maxLength": 100 },
+        "city": { "type": "string", "maxLength": 100 },
+        "region": { "type": "string", "maxLength": 100 },
+        "timezone": { "type": "string", "maxLength": 100 },
+        "deviceType": { "type": "string", "enum": ["Mobile", "Tablet", "Desktop"] },
+        "osName": { "type": "string", "maxLength": 80 },
+        "browserName": { "type": "string", "maxLength": 80 },
+        "screenResolution": { "type": "string", "maxLength": 60 },
+        "referrerSource": { "type": "string", "maxLength": 100 },
+        "referrerRaw": { "type": "string", "maxLength": 200 },
+        "landingSection": { "type": "string", "maxLength": 80 },
+        "currentSection": { "type": "string", "maxLength": 80 },
+        "activeTool": { "type": "string", "maxLength": 100 },
+        "pagesVisited": { "type": "array" },
+        "toolsOpened": { "type": "array" },
+        "coursesViewed": { "type": "array" },
+        "searches": { "type": "array" },
+        "examAttempts": { "type": "array" },
+        "pageViewsCount": { "type": "number" },
+        "upgradeClicksCount": { "type": "number" },
+        "whatsappClicksCount": { "type": "number" },
+        "certificateVerificationsCount": { "type": "number" },
+        "durationSeconds": { "type": "number" },
+        "startedAt": { "type": "string", "maxLength": 64 },
+        "lastActiveAt": { "type": "string", "maxLength": 64 },
+        "dateKey": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["id", "visitorId", "uid", "userName", "isGuest", "countryCode", "countryName", "deviceType", "currentSection", "durationSeconds", "startedAt", "lastActiveAt"]
     }
   },
   "firestore": {
@@ -455,6 +498,10 @@
     "/supportTickets/{ticketId}": {
       "schema": { "$ref": "#/entities/SupportTicket" },
       "description": "User issue reports, personal custom opinions, and Talk-to-Admin requests isolated to submitting user and Admin Control Panel"
+    },
+    "/analyticsSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/VisitorAnalyticsSession" },
+      "description": "Real-time visitor analytics sessions writeable by active client sessions and readable exclusively by Admin Control Panel"
     }
   }
 }

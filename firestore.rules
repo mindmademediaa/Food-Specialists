@@ -585,6 +585,96 @@ service cloud.firestore {
         data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64;
     }
 
+    function isValidAnalyticsSession(data, sessionId) {
+      return data is map &&
+        data.keys().hasAll([
+          'id',
+          'visitorId',
+          'uid',
+          'userName',
+          'isGuest',
+          'countryCode',
+          'countryName',
+          'deviceType',
+          'currentSection',
+          'durationSeconds',
+          'startedAt',
+          'lastActiveAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'visitorId',
+          'uid',
+          'userName',
+          'userEmail',
+          'isGuest',
+          'isPaidUser',
+          'isReturningVisitor',
+          'countryCode',
+          'countryName',
+          'city',
+          'region',
+          'timezone',
+          'deviceType',
+          'osName',
+          'browserName',
+          'screenResolution',
+          'referrerSource',
+          'referrerRaw',
+          'landingSection',
+          'currentSection',
+          'activeTool',
+          'pagesVisited',
+          'toolsOpened',
+          'coursesViewed',
+          'searches',
+          'examAttempts',
+          'pageViewsCount',
+          'upgradeClicksCount',
+          'whatsappClicksCount',
+          'certificateVerificationsCount',
+          'durationSeconds',
+          'startedAt',
+          'lastActiveAt',
+          'dateKey'
+        ]) &&
+        data.id == sessionId &&
+        data.visitorId is string && data.visitorId.size() >= 1 && data.visitorId.size() <= 120 &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 200)) &&
+        data.isGuest is bool &&
+        (!('isPaidUser' in data) || data.isPaidUser is bool) &&
+        (!('isReturningVisitor' in data) || data.isReturningVisitor is bool) &&
+        data.countryCode is string && data.countryCode.size() >= 1 && data.countryCode.size() <= 16 &&
+        data.countryName is string && data.countryName.size() >= 1 && data.countryName.size() <= 100 &&
+        (!('city' in data) || (data.city is string && data.city.size() <= 100)) &&
+        (!('region' in data) || (data.region is string && data.region.size() <= 100)) &&
+        (!('timezone' in data) || (data.timezone is string && data.timezone.size() <= 100)) &&
+        data.deviceType in ['Mobile', 'Tablet', 'Desktop'] &&
+        (!('osName' in data) || (data.osName is string && data.osName.size() <= 80)) &&
+        (!('browserName' in data) || (data.browserName is string && data.browserName.size() <= 80)) &&
+        (!('screenResolution' in data) || (data.screenResolution is string && data.screenResolution.size() <= 60)) &&
+        (!('referrerSource' in data) || (data.referrerSource is string && data.referrerSource.size() <= 100)) &&
+        (!('referrerRaw' in data) || (data.referrerRaw is string && data.referrerRaw.size() <= 200)) &&
+        (!('landingSection' in data) || (data.landingSection is string && data.landingSection.size() <= 80)) &&
+        data.currentSection is string && data.currentSection.size() >= 1 && data.currentSection.size() <= 80 &&
+        (!('activeTool' in data) || (data.activeTool is string && data.activeTool.size() <= 100)) &&
+        (!('pagesVisited' in data) || (data.pagesVisited is list && data.pagesVisited.size() <= 35)) &&
+        (!('toolsOpened' in data) || (data.toolsOpened is list && data.toolsOpened.size() <= 35)) &&
+        (!('coursesViewed' in data) || (data.coursesViewed is list && data.coursesViewed.size() <= 35)) &&
+        (!('searches' in data) || (data.searches is list && data.searches.size() <= 30)) &&
+        (!('examAttempts' in data) || (data.examAttempts is list && data.examAttempts.size() <= 25)) &&
+        (!('pageViewsCount' in data) || (data.pageViewsCount is number && data.pageViewsCount >= 0 && data.pageViewsCount <= 100000)) &&
+        (!('upgradeClicksCount' in data) || (data.upgradeClicksCount is number && data.upgradeClicksCount >= 0 && data.upgradeClicksCount <= 10000)) &&
+        (!('whatsappClicksCount' in data) || (data.whatsappClicksCount is number && data.whatsappClicksCount >= 0 && data.whatsappClicksCount <= 10000)) &&
+        (!('certificateVerificationsCount' in data) || (data.certificateVerificationsCount is number && data.certificateVerificationsCount >= 0 && data.certificateVerificationsCount <= 10000)) &&
+        data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 864000 &&
+        data.startedAt is string && data.startedAt.size() >= 1 && data.startedAt.size() <= 64 &&
+        data.lastActiveAt is string && data.lastActiveAt.size() >= 1 && data.lastActiveAt.size() <= 64 &&
+        (!('dateKey' in data) || (data.dateKey is string && data.dateKey.size() <= 32));
+    }
+
     // Strict Per-User Profile & Community Visibility Rules:
     // 1. Only the authenticated owner (request.auth.uid == uid) or Admin can create, update, or delete their profile.
     // 2. Public visitors and signed-in users can read the sanitized /users/{uid} profile document; private PII is isolated in /users/{uid}/private/{docId}.
@@ -880,6 +970,30 @@ service cloud.firestore {
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['userFollowUp', 'message', 'updatedAt']))
         );
       allow delete: if isValidId(ticketId) && (isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
+    }
+
+    // Real-Time Website & App Visitor Analytics Telemetry
+    // - Readable and listable EXCLUSIVELY by Admin inside Admin Control Panel.
+    // - Active visitor sessions (both Guest and Signed-In) can create and update their own session document by random sessionId.
+    match /analyticsSessions/{sessionId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(sessionId) &&
+        isValidAnalyticsSession(request.resource.data, sessionId) &&
+        (
+          (isSignedIn() && request.resource.data.uid == request.auth.uid) ||
+          (!isSignedIn() && request.resource.data.isGuest == true && request.resource.data.uid.matches('^guest_[a-zA-Z0-9_\\-]+$'))
+        );
+      allow update: if isValidId(sessionId) &&
+        isValidAnalyticsSession(request.resource.data, sessionId) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.visitorId == resource.data.visitorId &&
+        request.resource.data.startedAt == resource.data.startedAt &&
+        (
+          isAdmin() ||
+          (isSignedIn() && (resource.data.uid == request.auth.uid || resource.data.isGuest == true)) ||
+          (!isSignedIn() && resource.data.isGuest == true && request.resource.data.uid == resource.data.uid)
+        );
+      allow delete: if isAdmin() && isValidId(sessionId);
     }
   }
 }

@@ -1032,6 +1032,92 @@ export default function App() {
     return 'Guest';
   }, [myProfile.isPaid, myProfile.isPremium, myProfile.name, hasSavedProfile]);
 
+  // Real-Time Website & App Analytics Telemetry Hook (Tracks Geo, Stay Time, Pages, Tools & Searches)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const isAdmin =
+      authUser?.email?.toLowerCase() === 'mindmademedia9@gmail.com' ||
+      myProfile.email?.toLowerCase() === 'mindmademedia9@gmail.com';
+    import('./lib/analyticsTracker')
+      .then((m) => {
+        void m.initializeAnalyticsSession({
+          uid: authUser?.uid || undefined,
+          userName: authUser
+            ? myProfile.name || authUser.displayName || 'Portal Member'
+            : 'Guest Visitor',
+          userEmail: authUser?.email || myProfile.email || '',
+          isPaidUser: Boolean(myProfile.isPaid || myProfile.isPremium),
+          isAdmin,
+          initialSection: route.name
+        });
+      })
+      .catch(() => {});
+  }, [
+    authUser?.uid,
+    authUser?.email,
+    myProfile.name,
+    myProfile.email,
+    myProfile.isPaid,
+    myProfile.isPremium
+  ]);
+
+  // Track Active Section & Tool Opens in Real-Time Analytics
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    import('./lib/analyticsTracker')
+      .then((m) => {
+        const sec =
+          route.name === 'trainings' &&
+          activeTrainingsSubTab === 'verify-portal'
+            ? 'verify-certificate'
+            : route.name;
+        m.trackAnalyticsPageView(
+          sec,
+          route.name === 'tools' ? activeToolSection : undefined
+        );
+        if (route.name === 'tools' && activeToolSection !== 'overview') {
+          m.trackAnalyticsToolOpen(activeToolSection);
+        }
+      })
+      .catch(() => {});
+  }, [route.name, activeToolSection, activeTrainingsSubTab]);
+
+  // Track Session Stay Duration Heartbeat (every 15 seconds while tab is visible)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        import('./lib/analyticsTracker')
+          .then((m) => m.tickAnalyticsSessionDuration(15))
+          .catch(() => {});
+      }
+    }, 15000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  // Track Community & Global Search Queries in Real-Time Analytics
+  useEffect(() => {
+    const q = memberSearchQuery.trim();
+    if (q.length < 2) return;
+    const timer = window.setTimeout(() => {
+      import('./lib/analyticsTracker')
+        .then((m) => m.trackAnalyticsSearchQuery(q, 'communities'))
+        .catch(() => {});
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [memberSearchQuery]);
+
+  useEffect(() => {
+    const q = globalSearchQuery.trim();
+    if (q.length < 2) return;
+    const timer = window.setTimeout(() => {
+      import('./lib/analyticsTracker')
+        .then((m) => m.trackAnalyticsSearchQuery(q, 'portal-search'))
+        .catch(() => {});
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [globalSearchQuery]);
+
   const [legalModalTab, setLegalModalTab] = useState<LegalTabType | null>(null);
 
   const resetSessionStateToGuest = useCallback((navigateHome: boolean) => {

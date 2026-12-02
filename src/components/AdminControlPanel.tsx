@@ -80,6 +80,7 @@ import { buildConfirmationAlertLinks } from '../lib/pwaNotifications';
 import { compressImageFile } from '../lib/storage';
 import { AdminSocialShareStudio } from './AdminSocialShareStudio';
 import { AdminLaunchFlyerStudio } from './AdminLaunchFlyerStudio';
+import { AdminWebsiteAnalyticsDashboard } from './AdminWebsiteAnalyticsDashboard';
 
 export interface AdminDispatchConfirmationPayload {
   recipientName: string;
@@ -94,6 +95,7 @@ export interface AdminDispatchConfirmationPayload {
 
 export type AdminSectionTab =
   | 'menu'
+  | 'analytics'
   | 'overview'
   | 'revenue'
   | 'users'
@@ -225,6 +227,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
       const saved = window.localStorage.getItem('fsp_admin_active_tab');
       const allowed: AdminSectionTab[] = [
         'menu',
+        'analytics',
         'overview',
         'revenue',
         'users',
@@ -2474,6 +2477,13 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                   {[
+                    {
+                      id: 'analytics' as AdminSectionTab,
+                      title: '0. Full Website & App Analytics (Live)',
+                      desc: 'Track visitor countries/cities, stay time, search queries, exams given (pass/fail), popular tools, devices & sources',
+                      badge: 'Real-Time Analytics',
+                      icon: Globe
+                    },
                     {
                       id: 'overview' as AdminSectionTab,
                       title: '1. Front Page, Ad Banner & Pages Control',
@@ -9208,6 +9218,20 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
         )}
 
         {/* =====================================================================
+            TAB 0: FULL WEBSITE & APP ANALYTICS DASHBOARD (analytics)
+           ===================================================================== */}
+        {activeTab === 'analytics' && (
+          <AdminWebsiteAnalyticsDashboard
+            users={users}
+            certificates={certificates}
+            paymentRequests={paymentRequests}
+            trainings={trainings}
+            supportTickets={supportTickets}
+            onSetBanner={onSetBanner}
+          />
+        )}
+
+        {/* =====================================================================
             TAB 7: CLOUD STORAGE & FULL BACKUP (storage)
            ===================================================================== */}
         {activeTab === 'storage' && (
@@ -9301,6 +9325,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
             {(
               [
                 { id: 'menu' as AdminSectionTab, label: 'Menu' },
+                { id: 'analytics' as AdminSectionTab, label: 'Full Analytics' },
                 { id: 'overview' as AdminSectionTab, label: 'Dashboard' },
                 { id: 'revenue' as AdminSectionTab, label: 'Revenue' },
                 {

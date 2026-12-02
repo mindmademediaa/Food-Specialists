@@ -463,6 +463,11 @@ export const SupportAgentWidget: React.FC<SupportAgentWidgetProps> = ({
             href={adminWhatsappHref}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => {
+              import('../lib/analyticsTracker')
+                .then((m) => m.trackAnalyticsConversionAction('whatsapp_click'))
+                .catch(() => {});
+            }}
             aria-label={`Chat with Admin on WhatsApp (${adminWhatsappRaw})`}
             title={`Chat with Admin on WhatsApp (${adminWhatsappRaw})`}
             className="w-9 h-9 rounded-full bg-[#25D366] hover:bg-[#1ebe5d] text-white shadow-md border border-white/30 inline-flex items-center justify-center cursor-pointer transition-all hover:scale-105 shrink-0"
