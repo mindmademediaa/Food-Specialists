@@ -35,26 +35,27 @@ async function saveSharedTargetToIdb(record) {
 
 function fetchFreshUrl(urlString, cacheMode) {
   return fetch(urlString, {
-    cache: cacheMode || 'reload',
+    cache: cacheMode || 'no-cache',
     credentials: 'same-origin',
     redirect: 'follow',
   });
 }
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches
       .open(CACHE_NAME)
       .then((cache) =>
         Promise.all(
           CORE_SHELL_URLS.map((url) =>
-            fetchFreshUrl(url, 'reload')
+            fetchFreshUrl(url, 'no-cache')
               .then((res) => (res && res.status === 200 ? cache.put(url, res) : null))
               .catch(() => null)
           )
         )
       )
-      .then(() => self.skipWaiting())
+      .catch(() => null)
   );
 });
 
@@ -66,19 +67,27 @@ self.addEventListener('activate', (event) => {
         Promise.all(
           keys
             .filter((key) => key !== CACHE_NAME)
-            .map((key) => caches.delete(key))
+            .map((key) => caches.delete(key).catch(() => false))
         )
       )
       .then(() => self.clients.claim())
   );
 });
 
-// Handle explicit SKIP_WAITING & offline URL warming messages
+// Handle explicit SKIP_WAITING, PURGE_CACHES & offline URL warming messages
 self.addEventListener('message', (event) => {
   const data = event.data;
   if (!data) return;
   if (data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+    return;
+  }
+  if (data.type === 'PURGE_ALL_CACHES') {
+    event.waitUntil(
+      caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((k) => caches.delete(k).catch(() => false))))
+    );
     return;
   }
   if (data.type !== 'CACHE_OFFLINE_URLS' || !Array.isArray(data.urls)) {
@@ -120,7 +129,7 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
-// Handle Web Share Target + Native-First Online Navigations + Offline Shell + Immutable Hashed Asset Cache
+// Handle Web Share Target + Network-First HTML Navigations (both Browser & PWA) + Offline Fallback
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
@@ -221,49 +230,42 @@ self.addEventListener('fetch', (event) => {
   const isOffline =
     typeof self.navigator !== 'undefined' && self.navigator.onLine === false;
 
-  // 1. HTML Navigations:
-  // - Regular online browser visits & reloads: DO NOT call event.respondWith() so the browser's
-  //   native HTTP stack loads the page directly with zero SW interruption or false offline errors.
-  // - Installed Mobile App launch (/?source=pwa): Instant cached shell + background refresh.
-  // - Genuine Offline mode (navigator.onLine === false): Serve cached shell cleanly.
+  // 1. HTML Navigations (Browser AND Installed PWA App /?source=pwa):
+  // CRITICAL: Always use NETWORK-FIRST when online so that after every GitHub Pages deployment,
+  // both browser tabs and the installed PWA app get the fresh index.html pointing to the new
+  // hashed JS bundles (preventing 404 chunk white-screens). Fall back to cached shell ONLY if offline or network fails.
   if (
     event.request.mode === 'navigate' ||
     url.pathname === '/' ||
     url.pathname.endsWith('/index.html')
   ) {
-    const isInstalledPwaLaunch = url.searchParams.get('source') === 'pwa';
-
-    if (!isInstalledPwaLaunch && !isOffline) {
-      event.waitUntil(
-        caches
-          .open(CACHE_NAME)
-          .then((cache) =>
-            fetchFreshUrl('/index.html', 'reload')
-              .then((res) => (res && res.status === 200 ? cache.put('/index.html', res) : null))
-              .catch(() => null)
-          )
-          .catch(() => null)
-      );
-      return;
-    }
-
     event.respondWith(
       (async () => {
+        if (!isOffline) {
+          try {
+            const freshRes = await fetch(event.request, {
+              cache: 'no-cache',
+              credentials: 'same-origin',
+              redirect: 'follow',
+            });
+            if (freshRes && freshRes.status === 200) {
+              const clone = freshRes.clone();
+              caches
+                .open(CACHE_NAME)
+                .then((c) => c.put('/index.html', clone))
+                .catch(() => {});
+              return freshRes;
+            }
+          } catch {
+            // Network failed, fall through to cached shell
+          }
+        }
+
         const cache = await caches.open(CACHE_NAME).catch(() => null);
         const cachedShell = cache
           ? (await cache.match('/index.html')) || (await cache.match('/'))
           : null;
-
         if (cachedShell) {
-          if (!isOffline) {
-            event.waitUntil(
-              fetchFreshUrl('/index.html', 'reload')
-                .then((res) =>
-                  res && res.status === 200 && cache ? cache.put('/index.html', res) : null
-                )
-                .catch(() => null)
-            );
-          }
           return cachedShell;
         }
 
@@ -273,7 +275,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Immutable Vite content-hashed bundles inside /assets/: CACHE-FIRST for instant sub-second loads
+  // 2. Immutable Vite content-hashed bundles inside /assets/: CACHE-FIRST for instant loads,
+  //    with automatic cache cleanup if a stale chunk returns 404.
   const isImmutableHashedAsset =
     url.pathname.includes('/assets/') &&
     /-[A-Za-z0-9_-]{6,}\.(?:js|mjs|css|woff2?|ttf|png|jpg|jpeg|webp|svg)$/i.test(url.pathname);
@@ -288,6 +291,11 @@ self.addEventListener('fetch', (event) => {
             caches.open(CACHE_NAME).then((cache) => {
               cache.put(event.request, cloned).catch(() => {});
             });
+          } else if (networkResponse && networkResponse.status === 404) {
+            // Stale asset requested from an outdated cached index.html — purge old caches
+            caches
+              .keys()
+              .then((keys) => Promise.all(keys.map((k) => caches.delete(k).catch(() => false))));
           }
           return networkResponse;
         });
@@ -297,7 +305,6 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 3. Unhashed static files (icons, manifest, favicons):
-  // Let the browser handle them natively when online; serve cached copy only when offline.
   if (isOffline) {
     event.respondWith(
       caches.match(event.request).then((cached) => cached || fetch(event.request))

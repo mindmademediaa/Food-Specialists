@@ -2,7 +2,13 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
+import {fileURLToPath} from 'url';
 import {defineConfig, type Plugin} from 'vite';
+
+const rootDir =
+  typeof import.meta.dirname === 'string'
+    ? import.meta.dirname
+    : path.dirname(fileURLToPath(import.meta.url));
 
 function createBuildVersion(): string {
   const sha = process.env.GITHUB_SHA ? process.env.GITHUB_SHA.slice(0, 8) : '';
@@ -15,10 +21,10 @@ function stampSwAndVersionPlugin(buildVersion: string): Plugin {
     name: 'fsp-stamp-sw-and-version',
     apply: 'build',
     closeBundle() {
-      const distDir = path.resolve(__dirname, 'dist');
+      const distDir = path.resolve(rootDir, 'dist');
       if (!fs.existsSync(distDir)) return;
 
-      // 1. Write dist/version.json so open tabs detect new deploys instantly
+      // 1. Write dist/version.json so open tabs & installed PWA apps detect new deploys instantly
       fs.writeFileSync(
         path.join(distDir, 'version.json'),
         JSON.stringify({version: buildVersion, builtAt: new Date().toISOString()}),
@@ -32,6 +38,13 @@ function stampSwAndVersionPlugin(buildVersion: string): Plugin {
         const stamped = swContent.replace(/__BUILD_VERSION__/g, buildVersion);
         fs.writeFileSync(swPath, stamped, 'utf8');
       }
+
+      // 3. Copy index.html to 404.html and ensure .nojekyll exists for SPA & GitHub Pages
+      const indexHtmlPath = path.join(distDir, 'index.html');
+      if (fs.existsSync(indexHtmlPath)) {
+        fs.copyFileSync(indexHtmlPath, path.join(distDir, '404.html'));
+      }
+      fs.writeFileSync(path.join(distDir, '.nojekyll'), '', 'utf8');
     },
   };
 }
@@ -48,7 +61,7 @@ export default defineConfig(() => {
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': rootDir,
       },
     },
     optimizeDeps: {
@@ -69,6 +82,7 @@ export default defineConfig(() => {
       ],
     },
     build: {
+      chunkSizeWarningLimit: 1500,
       rollupOptions: {
         output: {
           manualChunks(id) {

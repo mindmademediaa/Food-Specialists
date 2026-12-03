@@ -31,7 +31,48 @@ async function purgeStaleBrowserCaches(keepVersion?: string): Promise<void> {
   }
 }
 
+async function verifyLiveDeploymentVersion(): Promise<void> {
+  if (typeof window === 'undefined' || import.meta.env.DEV) return;
+  try {
+    const res = await fetch(`/version.json?t=${Date.now()}`, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+    });
+    if (!res.ok) return;
+    const data = (await res.json()) as {version?: string};
+    if (
+      data?.version &&
+      APP_BUILD_VERSION !== 'fsp-dev' &&
+      data.version !== APP_BUILD_VERSION
+    ) {
+      const reloadKey = 'fsp_version_mismatch_reload_ts';
+      const lastReload = Number(window.sessionStorage.getItem(reloadKey) || '0');
+      if (Date.now() - lastReload > 15000) {
+        window.sessionStorage.setItem(reloadKey, String(Date.now()));
+        window.localStorage.setItem('fsp_app_build_version', data.version);
+        await purgeStaleBrowserCaches();
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations().catch(() => []);
+          await Promise.all(regs.map((r) => r.update().catch(() => {})));
+        }
+        window.location.reload();
+      }
+    }
+  } catch {
+    // Offline or dev server without version.json
+  }
+}
+
 if (typeof window !== 'undefined') {
+  // Clean up temporary pre-boot recovery query parameter (_v) if present
+  try {
+    const currentUrl = new URL(window.location.href);
+    if (currentUrl.searchParams.has('_v')) {
+      currentUrl.searchParams.delete('_v');
+      window.history.replaceState({}, '', currentUrl.pathname + currentUrl.search + currentUrl.hash);
+    }
+  } catch {}
+
   // Capture Chrome/Android/Desktop beforeinstallprompt as early as possible before React hydrates
   window.addEventListener('beforeinstallprompt', (e: Event) => {
     e.preventDefault();
@@ -68,7 +109,7 @@ if (typeof window !== 'undefined') {
     const prevVersion = window.localStorage.getItem('fsp_app_build_version');
     if (prevVersion && prevVersion !== APP_BUILD_VERSION) {
       window.localStorage.setItem('fsp_app_build_version', APP_BUILD_VERSION);
-      purgeStaleBrowserCaches(APP_BUILD_VERSION);
+      void purgeStaleBrowserCaches(APP_BUILD_VERSION);
     } else if (!prevVersion) {
       window.localStorage.setItem('fsp_app_build_version', APP_BUILD_VERSION);
     }
@@ -90,6 +131,7 @@ if (typeof window !== 'undefined') {
         let swReg: ServiceWorkerRegistration | null = null;
 
         window.addEventListener('load', () => {
+          void verifyLiveDeploymentVersion();
           navigator.serviceWorker
             .register('/sw.js', {scope: '/', updateViaCache: 'none'})
             .then((reg) => {
@@ -102,10 +144,13 @@ if (typeof window !== 'undefined') {
             .catch(() => {});
         });
 
-        // Silently check for updated Service Worker when returning to an open tab
+        // Silently check for updated Service Worker & version.json when returning to an open tab
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible' && swReg) {
-            swReg.update().catch(() => {});
+          if (document.visibilityState === 'visible') {
+            void verifyLiveDeploymentVersion();
+            if (swReg) {
+              swReg.update().catch(() => {});
+            }
           }
         });
       }
