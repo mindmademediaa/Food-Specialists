@@ -2910,10 +2910,10 @@ export default function App() {
       },
       {
         id: 'job-cover-letter' as const,
-        title: 'SOP & Professional Email / Cover Letter Writer',
-        category: 'Career & Executive Writing',
+        title: 'CV Enhancer & ATS Resume Builder',
+        category: 'Career & ATS Resume Optimization',
         description:
-          'Draft QA/QC executive emails, SOP cover letters, and professional introductions instantly.'
+          'Upload your PDF or Word CV, analyze your current ATS percentage score, improve it to 75%+ with 1-click achievements, and download across 12 executive CV templates.'
       },
       {
         id: 'citation-generator' as const,

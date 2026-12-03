@@ -107,9 +107,9 @@ const ENumbersInstantFinderTool = lazyWithRetry(() =>
     default: m.ENumbersInstantFinderTool
   }))
 );
-const JobEmailCoverLetterTool = lazyWithRetry(() =>
-  import('./SpecialistExtraTools').then((m) => ({
-    default: m.JobEmailCoverLetterTool
+const CvEnhancerResumeBuilderTool = lazyWithRetry(() =>
+  import('./CvEnhancerResumeBuilderTool').then((m) => ({
+    default: m.CvEnhancerResumeBuilderTool
   }))
 );
 const CitationReferenceGeneratorTool = lazyWithRetry(() =>
@@ -1292,10 +1292,10 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
               {
                 id: 'job-cover-letter' as ActiveToolSection,
                 category: 'career-research' as const,
-                title: 'SOP & Professional Email / Cover Letter Writer',
-                subtitle: 'Draft QA/QC executive emails, SOP letters & intros.',
-                tier: '100% FREE' as const,
-                icon: Mail,
+                title: 'CV Enhancer & ATS Resume Builder',
+                subtitle: 'Upload PDF/Word CV, check ATS % score, improve to 75%+ & 12 templates.',
+                tier: 'FREE ANALYZER · RS. 100 CV DOWNLOAD' as const,
+                icon: FileText,
                 darkIcon: false
               }
             ]
@@ -1475,10 +1475,10 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
       {activeSection === 'e-numbers' && <ENumbersInstantFinderTool />}
 
       {/* =====================================================================
-          VIEW 9: JOB APPLICATION EMAIL & COVER LETTER GENERATOR
+          VIEW 9: CV ENHANCER & ATS RESUME BUILDER TOOL
          ===================================================================== */}
       {activeSection === 'job-cover-letter' && (
-        <JobEmailCoverLetterTool
+        <CvEnhancerResumeBuilderTool
           user={user}
           isUserPaid={isUserPaid}
           hasExpiredPremium={hasExpiredPremium}

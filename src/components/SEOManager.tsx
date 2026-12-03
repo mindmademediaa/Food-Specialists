@@ -85,9 +85,9 @@ const TOOL_SEO_METADATA: Record<
   },
   'job-cover-letter': {
     title:
-      'SOP & Professional Email / Cover Letter Writer | Food Science Portal',
+      'CV Enhancer & ATS Resume Builder (12 Templates) | Food Science Portal',
     description:
-      'Generate tailored QA/QC executive emails, SOP cover letters, and professional introductions for Food Technologist, R&D, and HSE roles.'
+      'Upload your PDF or Word CV, check your live ATS percentage score, boost your CV to 75%+ with 1-click QA/HACCP/Nutrition achievements, and download in 12 templates.'
   },
   'nutrition-label': {
     title:
@@ -340,7 +340,7 @@ export const SEODirectoryFooter: React.FC<SEODirectoryFooterProps> = ({
     },
     {
       id: 'job-cover-letter',
-      label: 'SOP & Professional Email / Cover Letter Writer'
+      label: 'CV Enhancer & ATS Resume Builder (12 Templates)'
     },
     {
       id: 'nutrition-label',
