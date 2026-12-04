@@ -17,16 +17,11 @@ declare global {
   }
 }
 
-async function purgeStaleBrowserCaches(keepVersion?: string): Promise<void> {
+async function purgeStaleBrowserCaches(): Promise<void> {
   if (typeof window === 'undefined' || !('caches' in window)) return;
   try {
-    const keepKey = keepVersion ? `food-science-portal-${keepVersion}` : '';
     const keys = await caches.keys();
-    await Promise.all(
-      keys
-        .filter((key) => !keepKey || key !== keepKey)
-        .map((key) => caches.delete(key).catch(() => false))
-    );
+    await Promise.all(keys.map((key) => caches.delete(key).catch(() => false)));
   } catch {
     // Ignore cache API restrictions
   }
@@ -109,13 +104,8 @@ if (typeof window !== 'undefined') {
     const isAiStudioPreview =
       window.location.hostname.endsWith('.run.app') || window.self !== window.top;
 
-    const prevVersion = window.localStorage.getItem('fsp_app_build_version');
-    if (prevVersion && prevVersion !== APP_BUILD_VERSION) {
-      window.localStorage.setItem('fsp_app_build_version', APP_BUILD_VERSION);
-      void purgeStaleBrowserCaches(APP_BUILD_VERSION);
-    } else if (!prevVersion) {
-      window.localStorage.setItem('fsp_app_build_version', APP_BUILD_VERSION);
-    }
+    window.localStorage.setItem('fsp_app_build_version', APP_BUILD_VERSION);
+    void purgeStaleBrowserCaches();
 
     if ('serviceWorker' in navigator) {
       if (import.meta.env.DEV || isAiStudioPreview) {
