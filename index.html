@@ -255,9 +255,9 @@
     <div id="root"></div>
     <script>
       (function () {
-        // Pre-boot failsafe: If a cached HTML shell tries to load a deleted JS/CSS bundle after a new deploy,
-        // automatically purge stale Service Worker caches and reload with a cache-busting query once.
+        window.__FSP_APP_MOUNTED__ = false;
         var RECOVERY_KEY = 'fsp_preboot_recovery_ts';
+
         function triggerHardRecovery() {
           try {
             var last = Number(sessionStorage.getItem(RECOVERY_KEY) || '0');
@@ -300,6 +300,7 @@
           });
         }
 
+        // 1. Recover immediately if a top-level JS or CSS bundle 404s
         window.addEventListener(
           'error',
           function (e) {
@@ -313,6 +314,29 @@
           },
           true
         );
+
+        // 2. Recover immediately if an ES module import fails due to stale chunk hash or text/html MIME
+        window.addEventListener('unhandledrejection', function (e) {
+          var reason = String((e && e.reason && (e.reason.message || e.reason)) || '').toLowerCase();
+          if (
+            reason.indexOf('failed to fetch dynamically imported module') !== -1 ||
+            reason.indexOf('importing a module script failed') !== -1 ||
+            reason.indexOf('error loading dynamically imported module') !== -1
+          ) {
+            triggerHardRecovery();
+          }
+        });
+
+        // 3. Boot watchdog: If #root is still empty after 7 seconds, purge stale SW/caches and reload once
+        setTimeout(function () {
+          var rootEl = document.getElementById('root');
+          var hasMounted =
+            window.__FSP_APP_MOUNTED__ === true ||
+            (rootEl && rootEl.childNodes && rootEl.childNodes.length > 0);
+          if (!hasMounted) {
+            triggerHardRecovery();
+          }
+        }, 7000);
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

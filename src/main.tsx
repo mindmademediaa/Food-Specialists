@@ -13,6 +13,7 @@ declare global {
   interface Window {
     __fspDeferredInstallPrompt?: Event | null;
     __fspAppInstalled?: boolean;
+    __FSP_APP_MOUNTED__?: boolean;
   }
 }
 
@@ -64,6 +65,8 @@ async function verifyLiveDeploymentVersion(): Promise<void> {
 }
 
 if (typeof window !== 'undefined') {
+  window.__FSP_APP_MOUNTED__ = true;
+
   // Clean up temporary pre-boot recovery query parameter (_v) if present
   try {
     const currentUrl = new URL(window.location.href);
@@ -129,6 +132,12 @@ if (typeof window !== 'undefined') {
         }
       } else {
         let swReg: ServiceWorkerRegistration | null = null;
+
+        navigator.serviceWorker.addEventListener('message', (event) => {
+          if (event.data && event.data.type === 'SW_UPDATED_RELOAD') {
+            void verifyLiveDeploymentVersion();
+          }
+        });
 
         window.addEventListener('load', () => {
           void verifyLiveDeploymentVersion();

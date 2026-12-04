@@ -33,9 +33,9 @@ async function saveSharedTargetToIdb(record) {
   });
 }
 
-function fetchFreshUrl(urlString, cacheMode) {
+function fetchFreshUrl(urlString) {
   return fetch(urlString, {
-    cache: cacheMode || 'no-cache',
+    cache: 'no-store',
     credentials: 'same-origin',
     redirect: 'follow',
   });
@@ -49,7 +49,7 @@ self.addEventListener('install', (event) => {
       .then((cache) =>
         Promise.all(
           CORE_SHELL_URLS.map((url) =>
-            fetchFreshUrl(url, 'no-cache')
+            fetchFreshUrl(url)
               .then((res) => (res && res.status === 200 ? cache.put(url, res) : null))
               .catch(() => null)
           )
@@ -61,16 +61,40 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key !== CACHE_NAME)
-            .map((key) => caches.delete(key).catch(() => false))
-        )
-      )
-      .then(() => self.clients.claim())
+    (async () => {
+      let purgedStaleCache = false;
+      try {
+        const keys = await caches.keys();
+        const oldKeys = keys.filter((key) => key !== CACHE_NAME);
+        if (oldKeys.length > 0) {
+          purgedStaleCache = true;
+          await Promise.all(oldKeys.map((key) => caches.delete(key).catch(() => false)));
+        }
+      } catch {
+        // Ignore cache storage errors
+      }
+
+      await self.clients.claim();
+
+      // If an older cache version existed on this device/PWA, notify open windows to refresh cleanly
+      if (purgedStaleCache) {
+        try {
+          const windowClients = await self.clients.matchAll({
+            type: 'window',
+            includeUncontrolled: true,
+          });
+          for (const client of windowClients) {
+            try {
+              client.postMessage({ type: 'SW_UPDATED_RELOAD', cacheName: CACHE_NAME });
+            } catch {
+              // ignore
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+    })()
   );
 });
 
@@ -97,7 +121,7 @@ self.addEventListener('message', (event) => {
     caches.open(CACHE_NAME).then((cache) =>
       Promise.all(
         data.urls.map((url) =>
-          fetchFreshUrl(url, 'no-cache')
+          fetchFreshUrl(url)
             .then((res) => (res && res.status === 200 ? cache.put(url, res) : null))
             .catch(() => null)
         )
@@ -129,7 +153,7 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
-// Handle Web Share Target + Network-First HTML Navigations (both Browser & PWA) + Offline Fallback
+// Handle Web Share Target + Network-First HTML Navigations (both Browser & PWA) + Self-Healing Asset Loader
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
@@ -230,10 +254,9 @@ self.addEventListener('fetch', (event) => {
   const isOffline =
     typeof self.navigator !== 'undefined' && self.navigator.onLine === false;
 
-  // 1. HTML Navigations (Browser AND Installed PWA App /?source=pwa):
-  // CRITICAL: Always use NETWORK-FIRST when online so that after every GitHub Pages deployment,
-  // both browser tabs and the installed PWA app get the fresh index.html pointing to the new
-  // hashed JS bundles (preventing 404 chunk white-screens). Fall back to cached shell ONLY if offline or network fails.
+  // 1. HTML Navigations (Browser Links AND Installed PWA App /?source=pwa):
+  // IMPORTANT: Pass `event.request.url` (a string), NEVER `(event.request, { ... })`, because
+  // passing a non-empty RequestInit with a Request object whose mode is 'navigate' throws a TypeError!
   if (
     event.request.mode === 'navigate' ||
     url.pathname === '/' ||
@@ -243,8 +266,8 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         if (!isOffline) {
           try {
-            const freshRes = await fetch(event.request, {
-              cache: 'no-cache',
+            const freshRes = await fetch(event.request.url, {
+              cache: 'no-store',
               credentials: 'same-origin',
               redirect: 'follow',
             });
@@ -257,7 +280,14 @@ self.addEventListener('fetch', (event) => {
               return freshRes;
             }
           } catch {
-            // Network failed, fall through to cached shell
+            try {
+              const directRes = await fetch(event.request);
+              if (directRes && directRes.status === 200) {
+                return directRes;
+              }
+            } catch {
+              // Offline or network unreachable — fall through to cached shell
+            }
           }
         }
 
@@ -275,31 +305,62 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Immutable Vite content-hashed bundles inside /assets/: CACHE-FIRST for instant loads,
-  //    with automatic cache cleanup if a stale chunk returns 404.
-  const isImmutableHashedAsset =
-    url.pathname.includes('/assets/') &&
-    /-[A-Za-z0-9_-]{6,}\.(?:js|mjs|css|woff2?|ttf|png|jpg|jpeg|webp|svg)$/i.test(url.pathname);
+  // 2. Vite hashed bundles inside /assets/:
+  // Self-healing guard: If an older cached HTML shell requests a deleted JS bundle that returns 404
+  // (or GitHub Pages 404.html with text/html MIME type), purge all caches and return a self-healing
+  // JS payload that reloads the window once with a fresh network index.html!
+  const isAssetBundle = url.pathname.includes('/assets/');
+  const isJsBundle = isAssetBundle && /\.(?:js|mjs)$/i.test(url.pathname);
 
-  if (isImmutableHashedAsset) {
+  if (isAssetBundle) {
     event.respondWith(
-      caches.match(event.request).then((cached) => {
-        if (cached) return cached;
-        return fetch(event.request).then((networkResponse) => {
+      (async () => {
+        const cached = await caches.match(event.request).catch(() => null);
+        if (cached) {
+          const cachedType = (cached.headers.get('content-type') || '').toLowerCase();
+          if (!(isJsBundle && cachedType.includes('text/html'))) {
+            return cached;
+          }
+        }
+
+        try {
+          const networkResponse = await fetch(event.request);
+          const contentType = (networkResponse.headers.get('content-type') || '').toLowerCase();
+          const isStaleMissingJs =
+            isJsBundle &&
+            (networkResponse.status === 404 || contentType.includes('text/html'));
+
+          if (isStaleMissingJs) {
+            await caches
+              .keys()
+              .then((keys) => Promise.all(keys.map((k) => caches.delete(k).catch(() => false))))
+              .catch(() => {});
+
+            const selfHealingScript =
+              "try{var k='fsp_sw_self_heal_ts';var last=Number(sessionStorage.getItem(k)||'0');if(Date.now()-last>15000){sessionStorage.setItem(k,String(Date.now()));if(window.caches){caches.keys().then(function(keys){return Promise.all(keys.map(function(c){return caches.delete(c)}))}).finally(function(){window.location.reload()})}else{window.location.reload()}}}catch(e){window.location.reload()}";
+
+            return new Response(selfHealingScript, {
+              status: 200,
+              headers: {
+                'Content-Type': 'application/javascript; charset=utf-8',
+                'Cache-Control': 'no-store, no-cache, must-revalidate',
+              },
+            });
+          }
+
           if (networkResponse && networkResponse.status === 200) {
             const cloned = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, cloned).catch(() => {});
-            });
-          } else if (networkResponse && networkResponse.status === 404) {
-            // Stale asset requested from an outdated cached index.html — purge old caches
             caches
-              .keys()
-              .then((keys) => Promise.all(keys.map((k) => caches.delete(k).catch(() => false))));
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(event.request, cloned))
+              .catch(() => {});
           }
           return networkResponse;
-        });
-      })
+        } catch (err) {
+          if (cached) return cached;
+          throw err;
+        }
+      })()
     );
     return;
   }
