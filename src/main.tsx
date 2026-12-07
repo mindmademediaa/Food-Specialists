@@ -17,11 +17,16 @@ declare global {
   }
 }
 
-async function purgeStaleBrowserCaches(): Promise<void> {
+async function purgeStaleBrowserCaches(keepVersion?: string): Promise<void> {
   if (typeof window === 'undefined' || !('caches' in window)) return;
   try {
+    const keepKey = keepVersion ? `food-science-portal-${keepVersion}` : '';
     const keys = await caches.keys();
-    await Promise.all(keys.map((key) => caches.delete(key).catch(() => false)));
+    await Promise.all(
+      keys
+        .filter((key) => !keepKey || key !== keepKey)
+        .map((key) => caches.delete(key).catch(() => false))
+    );
   } catch {
     // Ignore cache API restrictions
   }
@@ -105,7 +110,7 @@ if (typeof window !== 'undefined') {
       window.location.hostname.endsWith('.run.app') || window.self !== window.top;
 
     window.localStorage.setItem('fsp_app_build_version', APP_BUILD_VERSION);
-    void purgeStaleBrowserCaches();
+    void purgeStaleBrowserCaches(APP_BUILD_VERSION);
 
     if ('serviceWorker' in navigator) {
       if (import.meta.env.DEV || isAiStudioPreview) {
@@ -123,14 +128,7 @@ if (typeof window !== 'undefined') {
       } else {
         let swReg: ServiceWorkerRegistration | null = null;
 
-        navigator.serviceWorker.addEventListener('message', (event) => {
-          if (event.data && event.data.type === 'SW_UPDATED_RELOAD') {
-            void verifyLiveDeploymentVersion();
-          }
-        });
-
-        window.addEventListener('load', () => {
-          void verifyLiveDeploymentVersion();
+        const ensureServiceWorkerRegistered = () => {
           navigator.serviceWorker
             .register('/sw.js', {scope: '/', updateViaCache: 'none'})
             .then((reg) => {
@@ -141,6 +139,19 @@ if (typeof window !== 'undefined') {
               reg.update().catch(() => {});
             })
             .catch(() => {});
+        };
+
+        ensureServiceWorkerRegistered();
+
+        navigator.serviceWorker.addEventListener('message', (event) => {
+          if (event.data && event.data.type === 'SW_UPDATED_RELOAD') {
+            void verifyLiveDeploymentVersion();
+          }
+        });
+
+        window.addEventListener('load', () => {
+          void verifyLiveDeploymentVersion();
+          ensureServiceWorkerRegistered();
         });
 
         // Silently check for updated Service Worker & version.json when returning to an open tab

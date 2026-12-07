@@ -1,4 +1,14 @@
 const CACHE_NAME = 'food-science-portal-__BUILD_VERSION__';
+const CORE_SHELL_URLS = [
+  '/',
+  '/index.html',
+  '/manifest.json',
+  '/favicon.ico',
+  '/favicon-32x32.png',
+  '/apple-touch-icon.png',
+  '/app-icon-192.png',
+  '/playstore-icon-512.png',
+];
 const SHARE_TARGET_DB_NAME = 'fsp_share_target_db';
 const SHARE_TARGET_STORE_NAME = 'shared_items';
 
@@ -32,10 +42,83 @@ async function saveSharedTargetToIdb(record) {
   });
 }
 
-async function clearAllCaches() {
+/**
+ * Strips `redirected: true` from any Response by reconstructing a clean Response object.
+ * Chromium aborts navigation requests with ERR_FAILED if event.respondWith() returns a Response
+ * where response.redirected === true.
+ */
+async function toCleanNonRedirectedResponse(res, fallbackContentType) {
+  if (!res) return res;
+  const headers = new Headers(res.headers);
+  if (fallbackContentType && !headers.has('content-type')) {
+    headers.set('content-type', fallbackContentType);
+  }
+  const body = await res.arrayBuffer();
+  return new Response(body, {
+    status: res.status || 200,
+    statusText: res.statusText || 'OK',
+    headers,
+  });
+}
+
+async function fetchWithTimeout(urlString, timeoutMs = 4000) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
-    const keys = await caches.keys();
-    await Promise.all(keys.map((key) => caches.delete(key).catch(() => false)));
+    const res = await fetch(urlString, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      redirect: 'follow',
+      signal: controller ? controller.signal : undefined,
+    });
+    return res;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Pre-caches the HTML app shell AND parses `/index.html` to automatically pre-cache all
+ * referenced `/assets/*.js` and `/assets/*.css` bundles so the entire app opens even if
+ * mobile 4G networks later throw ERR_CONNECTION_RESET.
+ */
+async function warmCoreShellAndBundles() {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    let htmlText = '';
+
+    for (const url of CORE_SHELL_URLS) {
+      try {
+        const res = await fetchWithTimeout(url, 6000);
+        if (res && res.status === 200) {
+          const cleanRes = await toCleanNonRedirectedResponse(res);
+          if (url === '/index.html' || (url === '/' && !htmlText)) {
+            htmlText = await cleanRes.clone().text();
+          }
+          await cache.put(url, cleanRes);
+        }
+      } catch {
+        // Ignore individual asset failure during install
+      }
+    }
+
+    if (htmlText) {
+      const assetMatches = htmlText.match(/\/assets\/[A-Za-z0-9._-]+\.(?:js|mjs|css)/g) || [];
+      const uniqueAssets = Array.from(new Set(assetMatches));
+      await Promise.all(
+        uniqueAssets.map(async (assetUrl) => {
+          try {
+            const res = await fetchWithTimeout(assetUrl, 8000);
+            if (res && res.status === 200) {
+              const cleanAsset = await toCleanNonRedirectedResponse(res);
+              await cache.put(assetUrl, cleanAsset);
+            }
+          } catch {
+            // Ignore individual bundle pre-cache timeout
+          }
+        })
+      );
+    }
   } catch {
     // Ignore cache storage errors
   }
@@ -43,13 +126,19 @@ async function clearAllCaches() {
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(clearAllCaches());
+  event.waitUntil(warmCoreShellAndBundles());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      await clearAllCaches();
+      try {
+        const keys = await caches.keys();
+        const oldKeys = keys.filter((key) => key !== CACHE_NAME);
+        await Promise.all(oldKeys.map((key) => caches.delete(key).catch(() => false)));
+      } catch {
+        // Ignore cache cleanup errors
+      }
       await self.clients.claim();
     })()
   );
@@ -63,7 +152,32 @@ self.addEventListener('message', (event) => {
     return;
   }
   if (data.type === 'PURGE_ALL_CACHES') {
-    event.waitUntil(clearAllCaches());
+    event.waitUntil(
+      caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((k) => caches.delete(k).catch(() => false))))
+        .then(() => warmCoreShellAndBundles())
+    );
+    return;
+  }
+  if (data.type === 'CACHE_OFFLINE_URLS' && Array.isArray(data.urls)) {
+    event.waitUntil(
+      caches.open(CACHE_NAME).then((cache) =>
+        Promise.all(
+          data.urls.map(async (url) => {
+            try {
+              const res = await fetchWithTimeout(url, 6000);
+              if (res && res.status === 200) {
+                const cleanRes = await toCleanNonRedirectedResponse(res);
+                await cache.put(url, cleanRes);
+              }
+            } catch {
+              // ignore
+            }
+          })
+        )
+      )
+    );
   }
 });
 
@@ -90,11 +204,20 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
-// Pure Network-Passthrough for all GET requests (prevents Chromium ERR_FAILED on redirected/navigate responses)
-// Only intercepts POST /share-target for Web Share Target image uploads.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Never intercept inside Google AI Studio preview containers (.run.app)
+  if (
+    self.location.hostname.endsWith('.run.app') ||
+    url.pathname.startsWith('/_aistudio') ||
+    url.pathname.startsWith('/__aistudio') ||
+    url.pathname.startsWith('/__cookie_check') ||
+    url.searchParams.has('__aistudio_auth_token')
+  ) {
+    return;
+  }
 
   // Intercept Web Share Target multipart/form-data image shares from WhatsApp / Gallery / Chrome
   if (
@@ -159,5 +282,127 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Do NOT intercept any GET requests — let the browser's native HTTP stack handle all navigations and assets directly.
+  if (event.request.method !== 'GET') return;
+
+  // Never intercept Vite dev server or version.json checks
+  if (
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/node_modules/') ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.endsWith('/version.json')
+  ) {
+    return;
+  }
+
+  // 1. HTML Navigations (Browser Links & Installed PWA /?source=pwa):
+  // Tries fresh network first (with 3.5s timeout), strips `redirected: true` so ERR_FAILED can never occur,
+  // and falls back to cached HTML shell if 4G ISP throws ERR_CONNECTION_RESET!
+  if (
+    event.request.mode === 'navigate' ||
+    url.pathname === '/' ||
+    url.pathname.endsWith('/index.html')
+  ) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE_NAME).catch(() => null);
+        try {
+          const freshRes = await fetchWithTimeout(event.request.url, 3500);
+          if (freshRes && freshRes.status === 200) {
+            const cleanRes = await toCleanNonRedirectedResponse(
+              freshRes,
+              'text/html; charset=utf-8'
+            );
+            if (cache) {
+              cache.put('/index.html', cleanRes.clone()).catch(() => {});
+              cache.put('/', cleanRes.clone()).catch(() => {});
+            }
+            return cleanRes;
+          }
+        } catch {
+          // Network threw ERR_CONNECTION_RESET or timed out — serve cached app shell immediately
+        }
+
+        if (cache) {
+          const cachedShell =
+            (await cache.match('/index.html')) || (await cache.match('/'));
+          if (cachedShell) {
+            return toCleanNonRedirectedResponse(
+              cachedShell,
+              'text/html; charset=utf-8'
+            );
+          }
+        }
+
+        // Last resort across all cache buckets
+        const anyCached =
+          (await caches.match('/index.html').catch(() => null)) ||
+          (await caches.match('/').catch(() => null));
+        if (anyCached) {
+          return toCleanNonRedirectedResponse(anyCached, 'text/html; charset=utf-8');
+        }
+
+        return fetch(event.request);
+      })()
+    );
+    return;
+  }
+
+  // 2. Vite hashed bundles inside /assets/ + static icons/manifest:
+  // Cache-First with Network Fallback + clean non-redirected responses so assets load offline or during 4G TCP resets
+  event.respondWith(
+    (async () => {
+      const isAssetBundle = url.pathname.includes('/assets/');
+      const isJsBundle = isAssetBundle && /\.(?:js|mjs)$/i.test(url.pathname);
+
+      const cached = await caches.match(event.request).catch(() => null);
+      if (cached) {
+        const cachedType = (cached.headers.get('content-type') || '').toLowerCase();
+        if (!(isJsBundle && cachedType.includes('text/html'))) {
+          return toCleanNonRedirectedResponse(cached);
+        }
+      }
+
+      try {
+        const networkResponse = await fetchWithTimeout(event.request.url, 6000);
+        const contentType = (networkResponse.headers.get('content-type') || '').toLowerCase();
+        const isStaleMissingJs =
+          isJsBundle &&
+          (networkResponse.status === 404 || contentType.includes('text/html'));
+
+        if (isStaleMissingJs) {
+          await caches
+            .keys()
+            .then((keys) => Promise.all(keys.map((k) => caches.delete(k).catch(() => false))))
+            .catch(() => {});
+
+          const selfHealingScript =
+            "try{var k='fsp_sw_self_heal_ts';var last=Number(sessionStorage.getItem(k)||'0');if(Date.now()-last>15000){sessionStorage.setItem(k,String(Date.now()));window.location.reload()}}catch(e){window.location.reload()}";
+
+          return new Response(selfHealingScript, {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/javascript; charset=utf-8',
+              'Cache-Control': 'no-store, no-cache, must-revalidate',
+            },
+          });
+        }
+
+        if (networkResponse && networkResponse.status === 200) {
+          const cleanRes = await toCleanNonRedirectedResponse(networkResponse);
+          caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(event.request, cleanRes.clone()))
+            .catch(() => {});
+          return cleanRes;
+        }
+        return networkResponse;
+      } catch (err) {
+        if (cached) {
+          return toCleanNonRedirectedResponse(cached);
+        }
+        throw err;
+      }
+    })()
+  );
 });
