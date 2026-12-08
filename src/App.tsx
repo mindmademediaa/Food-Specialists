@@ -3184,28 +3184,53 @@ export default function App() {
       ? ` [Country: ${geo.countryName} (${geo.currencyCode})]`
       : '';
 
+    const safeUserName =
+      (myProfile.name || authUser?.displayName || 'Food Specialist')
+        .trim()
+        .slice(0, 120) || 'Food Specialist';
+    const safeCourseTitle = (params.courseTitle || 'International Certification')
+      .trim()
+      .slice(0, 290);
+    const safeCertNumber = (params.certificateNumber || '')
+      .trim()
+      .slice(0, 120);
+    const safeTxId =
+      (params.transactionId || `CERT-FEE-${feeRs}`).trim().slice(0, 120) ||
+      `CERT-FEE-${feeRs}`;
+    const safeNotes = (
+      (params.notes.trim() ||
+        `Certificate Unlock: ${safeCourseTitle} (${safeCertNumber}) — Score: ${params.scorePercentage}%`) +
+      countrySuffix
+    ).slice(0, 990);
+    const safeReceiptUrl =
+      typeof params.receiptImageUrl === 'string' &&
+      params.receiptImageUrl.length <= 420000
+        ? params.receiptImageUrl
+        : '';
+    const receiptTrimmedNote =
+      params.receiptImageUrl && !safeReceiptUrl
+        ? ' [Receipt image exceeded 420KB — verify via TRX ID]'
+        : '';
+
     const payload: HubPaymentRequest = {
       id: reqId,
       uid: cleanUid,
-      userName: myProfile.name || authUser?.displayName || 'Food Specialist',
-      userEmail: myProfile.email || authUser?.email || '',
-      userPhone: myProfile.phone || '',
-      qualification: myProfile.qualification || '',
-      currentRole: myProfile.title || myProfile.currentRole || '',
+      userName: safeUserName,
+      userEmail: (myProfile.email || authUser?.email || '').slice(0, 200),
+      userPhone: (myProfile.phone || '').slice(0, 60),
+      qualification: (myProfile.qualification || '').slice(0, 300),
+      currentRole: (myProfile.title || myProfile.currentRole || '').slice(0, 200),
       paymentMethod: params.paymentMethod,
-      transactionId: params.transactionId.trim() || `CERT-FEE-${feeRs}`,
+      transactionId: safeTxId,
       amount: submissionAmount,
-      notes:
-        (params.notes.trim() ||
-          `Certificate Unlock: ${params.courseTitle} (${params.certificateNumber}) — Score: ${params.scorePercentage}%`) +
-        countrySuffix,
-      receiptImageUrl: params.receiptImageUrl || '',
+      notes: (safeNotes + receiptTrimmedNote).slice(0, 995),
+      receiptImageUrl: safeReceiptUrl,
       status: 'pending',
       submittedAt: nowIso,
       subscriptionPlan: 'certificate_unlock',
-      certificateCourseId: params.courseId,
-      certificateCourseTitle: params.courseTitle,
-      certificateNumber: params.certificateNumber
+      certificateCourseId: (params.courseId || 'int-tr-01').slice(0, 128),
+      certificateCourseTitle: safeCourseTitle,
+      certificateNumber: safeCertNumber
     };
 
     try {
@@ -3215,6 +3240,23 @@ export default function App() {
         ...prev.filter((r) => r.id !== payload.id)
       ]);
     } catch (err) {
+      // Fallback retry without receipt image if image payload triggered size/permission error
+      if (payload.receiptImageUrl) {
+        const fallbackPayload: HubPaymentRequest = {
+          ...payload,
+          receiptImageUrl: '',
+          notes: `${payload.notes} [Receipt omitted due to size — verify via TRX ID]`.slice(
+            0,
+            995
+          )
+        };
+        await setDoc(doc(db, 'paymentRequests', reqId), fallbackPayload);
+        setPaymentRequests((prev) => [
+          fallbackPayload,
+          ...prev.filter((r) => r.id !== fallbackPayload.id)
+        ]);
+        return;
+      }
       try {
         handleFirestoreError(
           err,
@@ -3222,6 +3264,7 @@ export default function App() {
           `paymentRequests/${reqId}`
         );
       } catch {}
+      throw err;
     }
   };
 
@@ -3435,13 +3478,13 @@ export default function App() {
     });
     users.forEach((u) => {
       const fallbackId = `user-pay-${u.uid}`;
-      if (deletedSet.has(fallbackId)) return;
       if (
-        (u.paymentStatus && u.paymentStatus !== 'none') ||
-        Boolean(u.receiptImageUrl)
+        !deletedSet.has(fallbackId) &&
+        ((u.paymentStatus && u.paymentStatus !== 'none') ||
+          Boolean(u.receiptImageUrl))
       ) {
         const hasExistingForUid = Array.from(map.values()).some(
-          (r) => r.uid === u.uid
+          (r) => r.uid === u.uid && !r.certificateCourseId && r.subscriptionPlan !== 'certificate_unlock'
         );
         if (!hasExistingForUid) {
           map.set(fallbackId, {
@@ -3468,6 +3511,65 @@ export default function App() {
             premiumExpiresAt: u.premiumExpiresAt || ''
           });
         }
+      }
+
+      // Retroactively surface any user whose courseProgress has certificateFeePending === true
+      // even if an older uncompressed receipt upload previously failed to write /paymentRequests
+      const progressMap = u.toolsData?.courseProgress;
+      if (progressMap && typeof progressMap === 'object') {
+        Object.entries(progressMap).forEach(([courseId, prog]) => {
+          if (!prog || !prog.certificateFeePending || prog.certificateFeePaid) {
+            return;
+          }
+          const cleanUidPart = u.uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28);
+          const cleanCoursePart = courseId
+            .replace(/[^a-zA-Z0-9_-]/g, '')
+            .slice(0, 36);
+          const synthId = `cert-pending-${cleanUidPart}-${cleanCoursePart}`;
+          if (deletedSet.has(synthId)) return;
+          const alreadyExists = Array.from(map.values()).some(
+            (r) =>
+              r.uid === u.uid &&
+              (r.certificateCourseId === courseId ||
+                (prog.certificateNumber &&
+                  r.certificateNumber === prog.certificateNumber))
+          );
+          if (!alreadyExists) {
+            const isDietary =
+              courseId === 'mgr-food-dietary-2026' ||
+              (prog.courseTitle || '').toLowerCase().includes('dietary');
+            map.set(synthId, {
+              id: synthId,
+              uid: u.uid,
+              userName: (u.name || 'Food Specialist').slice(0, 120),
+              userEmail: (u.email || '').slice(0, 200),
+              userPhone: (u.phone || '').slice(0, 60),
+              qualification: (u.qualification || '').slice(0, 300),
+              currentRole: (u.title || u.currentRole || '').slice(0, 200),
+              paymentMethod:
+                (u.paymentMethod as 'JazzCash' | 'EasyPaisa' | 'Bank Transfer') ||
+                'JazzCash',
+              transactionId: u.paymentReference || 'SUBMITTED-PENDING-VERIFY',
+              amount: isDietary
+                ? 'Rs. 8,000 Certificate'
+                : 'Rs. 1,000 Certificate',
+              notes: `Certificate Unlock: ${prog.courseTitle || courseId} (${prog.certificateNumber || 'Auto'}) — Exam Score: ${prog.bestExamPercentage || 80}%`,
+              receiptImageUrl: '',
+              status: 'pending',
+              submittedAt:
+                prog.examCompletedAt ||
+                prog.lastAccessedAt ||
+                u.createdAt ||
+                new Date().toISOString().slice(0, 19) + 'Z',
+              subscriptionPlan: 'certificate_unlock',
+              certificateCourseId: courseId,
+              certificateCourseTitle: (
+                prog.courseTitle || 'International Certification'
+              ).slice(0, 290),
+              certificateNumber: (prog.certificateNumber || '').slice(0, 120)
+            });
+          }
+        });
       }
     });
     return Array.from(map.values()).sort((a, b) => {
@@ -3621,6 +3723,22 @@ export default function App() {
       if (isCertRequest) {
         const updatedReqObj: HubPaymentRequest = {
           ...req,
+          userName: (req.userName || 'Food Specialist').slice(0, 120),
+          userEmail: (req.userEmail || '').slice(0, 200),
+          userPhone: (req.userPhone || '').slice(0, 60),
+          paymentMethod: req.paymentMethod || 'JazzCash',
+          transactionId: (req.transactionId || 'CERT-FEE').slice(0, 120),
+          amount: (req.amount || 'Rs. 1,000 Certificate').slice(0, 80),
+          notes: (req.notes || 'Certificate Unlock').slice(0, 995),
+          receiptImageUrl:
+            typeof req.receiptImageUrl === 'string' &&
+            req.receiptImageUrl.length <= 440000
+              ? req.receiptImageUrl
+              : '',
+          subscriptionPlan: (req.subscriptionPlan || 'certificate_unlock').slice(
+            0,
+            80
+          ),
           status: decision,
           approvedAt: decision === 'verified' ? nowIso : ''
         };
@@ -3868,29 +3986,47 @@ export default function App() {
               ];
             });
           } else {
-            const cleanCertDocId = `cert-${certNumber.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+            const cleanCertDocId = `cert-${certNumber.replace(/[^a-zA-Z0-9_-]/g, '-')}`.slice(
+              0,
+              124
+            );
+            const matchedCustomTr = trainings.find((t) => t.id === courseId);
+            const safeScorePct = Math.min(
+              100,
+              Math.max(0, Number(updatedCourseProg.bestExamPercentage) || 80)
+            );
             const newCertRecord: HubCertificate = {
               id: cleanCertDocId,
-              certificateNumber: certNumber,
-              recipientUid: req.uid,
-              recipientName:
-                updatedUser.name || req.userName || 'Food Specialist',
-              recipientEmail: updatedUser.email || req.userEmail || '',
-              courseId,
+              certificateNumber: certNumber.slice(0, 120),
+              recipientUid: req.uid.slice(0, 128),
+              recipientName: (
+                updatedUser.name ||
+                req.userName ||
+                'Food Specialist'
+              ).slice(0, 195),
+              recipientEmail: (updatedUser.email || req.userEmail || '').slice(
+                0,
+                195
+              ),
+              courseId: courseId.slice(0, 128),
               trainingCategory: 'International Certification',
-              trainingTitle:
+              trainingTitle: (
                 req.certificateCourseTitle ||
+                matchedCustomTr?.title ||
                 matchedCourse?.title ||
-                'International Certification',
-              accreditationBody:
+                'International Certification'
+              ).slice(0, 290),
+              accreditationBody: (
+                matchedCustomTr?.accreditationStandard ||
                 matchedCourse?.accreditationStandard ||
-                'Food Science Portal International Academy',
+                'Food Science Portal International Academy'
+              ).slice(0, 195),
               issueDate: nowIso.slice(0, 10),
               issuedBy: 'Food Science Portal International Academy',
               verificationStatus: 'valid',
               createdAt: nowIso,
-              scorePercentage: updatedCourseProg.bestExamPercentage,
-              distinction: updatedCourseProg.distinctionEarned
+              scorePercentage: safeScorePct,
+              distinction: Boolean(updatedCourseProg.distinctionEarned)
             };
 
             await setDoc(doc(db, 'certificates', cleanCertDocId), newCertRecord, {

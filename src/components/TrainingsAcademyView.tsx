@@ -80,6 +80,7 @@ import {
   LinkedInPostShareModal,
   LinkedInPostShareTarget
 } from './LinkedInPostShareModal';
+import { compressImageFile } from '../lib/storage';
 
 interface TrainingsAcademyViewProps {
   trainings: HubTraining[];
@@ -694,16 +695,32 @@ export const TrainingsAcademyView: React.FC<TrainingsAcademyViewProps> = ({
     }
   };
 
-  const handleReceiptFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleReceiptFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setPayReceiptDataUrl(reader.result);
+    try {
+      let compressed = await compressImageFile(file, 960, 0.72);
+      if (compressed.dataUrl.length > 360000) {
+        compressed = await compressImageFile(file, 720, 0.56);
       }
-    };
-    reader.readAsDataURL(file);
+      if (compressed.dataUrl.length > 410000) {
+        compressed = await compressImageFile(file, 540, 0.45);
+      }
+      setPayReceiptDataUrl(compressed.dataUrl);
+      setPayFeedbackMsg(null);
+    } catch {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string' && reader.result.length <= 410000) {
+          setPayReceiptDataUrl(reader.result);
+        } else {
+          setPayFeedbackMsg(
+            'Receipt image is too large. Please upload a smaller JPG/PNG screenshot or submit with your Transaction ID.'
+          );
+        }
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleSubmitCertPayment = async (e: React.FormEvent) => {

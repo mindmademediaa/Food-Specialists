@@ -1711,6 +1711,16 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
       .sort((a, b) => (b.submittedAt || '').localeCompare(a.submittedAt || ''));
   }, [paymentRequests, dismissedReqIds]);
 
+  const pendingCertificateRequests = useMemo(() => {
+    return sortedPaymentRequests.filter(
+      (r) =>
+        Boolean(r.certificateCourseId) ||
+        r.subscriptionPlan === 'certificate_unlock' ||
+        (r.amount || '').toLowerCase().includes('certificate') ||
+        (r.notes || '').toLowerCase().includes('certificate')
+    );
+  }, [sortedPaymentRequests]);
+
   const filteredAdminJobs = useMemo(() => {
     if (jobFilterCat === 'All') return jobs;
     return jobs.filter(
@@ -2510,9 +2520,12 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                     },
                     {
                       id: 'certificates' as AdminSectionTab,
-                      title: '4. Direct Certificate Generator',
-                      desc: 'Generate Portrait PDF Certificates with auto qualification code & approve fee requests',
-                      badge: `${certificates.length} Issued`,
+                      title: '4. Certificates & Approval Requests',
+                      desc: 'Approve user certificate payments so they can download PDF, plus generate direct Portrait PDF Certificates',
+                      badge:
+                        pendingCertificateRequests.length > 0
+                          ? `${pendingCertificateRequests.length} Pending Approval`
+                          : `${certificates.length} Issued`,
                       icon: Award
                     },
                     {
@@ -6206,6 +6219,165 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           <div className="space-y-5">
             {activeTab === 'certificates' && (
               <>
+                {/* CERTIFICATE DOWNLOAD APPROVAL REQUESTS — PINNED AT TOP OF CERTIFICATES SECTION */}
+                <div className="bg-white border-2 border-amber-500 rounded-[26px] p-5 shadow-md space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D2DEEA] pb-3">
+                    <div>
+                      <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-950 text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5">
+                        <Award className="w-3.5 h-3.5 text-amber-700" />
+                        Certificate &amp; Bundle Download Approval Requests
+                      </span>
+                      <h2 className="text-lg sm:text-xl font-extrabold text-[#1A2138] mt-1.5">
+                        Approve User Certificate Payments to Unlock Instant PDF Download
+                      </h2>
+                      <p className="text-xs text-[#4A5568] font-medium">
+                        Whenever a user completes a training exam and submits certificate payment, their request appears right here. Clicking <strong>Approve &amp; Unlock</strong> immediately unlocks their Portrait A4 PDF download, publishes their ID on Online Verification, activates complimentary Paid Membership, and logs revenue.
+                      </p>
+                    </div>
+                    <span
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-black shrink-0 ${
+                        pendingCertificateRequests.length > 0
+                          ? 'bg-amber-500 text-white shadow-xs'
+                          : 'bg-[#EBF4FC] text-[#105E9A] border border-[#D2DEEA]'
+                      }`}
+                    >
+                      {pendingCertificateRequests.length} Pending Approval
+                    </span>
+                  </div>
+
+                  {pendingCertificateRequests.length === 0 ? (
+                    <div className="p-5 rounded-2xl bg-[#F0F6FC] border border-[#D2DEEA] text-xs font-semibold text-[#4A5568] text-center">
+                      No pending Certificate Download requests at the moment. New user certificate fee submissions will appear here automatically.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                      {pendingCertificateRequests.map((req) => (
+                        <div
+                          key={req.id}
+                          className="p-4 rounded-2xl border-2 border-[#F59E0B] bg-[#FFFDF5] space-y-3 shadow-xs"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="text-sm font-extrabold text-[#1A2138] break-words">
+                                {req.userName || 'Applicant'}
+                              </div>
+                              <div className="text-xs text-[#4A5568] font-semibold break-all">
+                                {req.userEmail || 'No email'}
+                                {req.userPhone ? ` • ${req.userPhone}` : ''}
+                              </div>
+                              <div className="text-xs font-extrabold text-[#105E9A] bg-[#EBF4FC] px-2.5 py-1.5 rounded-xl border border-[#1673B8]/20">
+                                Course: {req.certificateCourseTitle || req.notes}
+                              </div>
+                              {req.certificateNumber && (
+                                <div className="text-xs font-mono font-bold text-slate-800">
+                                  Certificate ID: {req.certificateNumber}
+                                </div>
+                              )}
+                              <div className="text-xs font-bold text-[#1A2138] bg-white px-2.5 py-1.5 rounded-xl border border-amber-200 break-all">
+                                {req.paymentMethod} • {req.amount} • TRX ID:{' '}
+                                <span className="font-mono text-[#1673B8]">
+                                  {req.transactionId || 'Not Provided'}
+                                </span>
+                              </div>
+                              {req.submittedAt && (
+                                <div className="text-[11px] text-gray-500">
+                                  Submitted:{' '}
+                                  {req.submittedAt.replace('T', ' ').replace('Z', '')}
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-200 text-amber-950">
+                                PENDING
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleActionAndAutoClosePaymentRequest(
+                                    req,
+                                    'delete'
+                                  )
+                                }
+                                className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 cursor-pointer"
+                                title="Delete and close this request"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {req.receiptImageUrl ? (
+                            <div className="rounded-xl overflow-hidden border border-[#D2DEEA] bg-white p-2 space-y-1.5">
+                              <div className="text-[11px] font-extrabold text-[#1A2138] flex items-center justify-between px-1">
+                                <span>Payment Screenshot / Slip</span>
+                                <a
+                                  href={req.receiptImageUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[#1673B8] underline font-extrabold"
+                                >
+                                  Open Full Image ↗
+                                </a>
+                              </div>
+                              <img
+                                src={req.receiptImageUrl}
+                                alt="Certificate Fee Receipt"
+                                className="max-h-44 mx-auto object-contain rounded-lg"
+                              />
+                            </div>
+                          ) : (
+                            <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900">
+                              No screenshot attached — verify via TRX ID above
+                            </div>
+                          )}
+
+                          <div className="grid grid-cols-3 gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleActionAndAutoClosePaymentRequest(
+                                  req,
+                                  'verified'
+                                )
+                              }
+                              className="py-2.5 px-2.5 rounded-xl bg-[#1673B8] hover:bg-[#105E9A] text-white text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer shadow-xs"
+                            >
+                              <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                              <span>Approve &amp; Unlock</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleActionAndAutoClosePaymentRequest(
+                                  req,
+                                  'rejected'
+                                )
+                              }
+                              className="py-2.5 px-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                              <span>Reject</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleActionAndAutoClosePaymentRequest(
+                                  req,
+                                  'delete'
+                                )
+                              }
+                              className="py-2.5 px-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 {/* ADMIN DIRECT PORTRAIT CERTIFICATE GENERATOR (WITHOUT EXAM / WITHOUT MODULE STUDY — ANY COURSE OR CUSTOM TOPIC) */}
             <form
               onSubmit={handleAdminDirectGenerateAndIssue}
@@ -6602,138 +6774,6 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
               )}
             </form>
 
-            {/* CERTIFICATE DOWNLOAD APPROVAL REQUESTS */}
-            <div className="bg-white border-2 border-amber-500 rounded-[26px] p-5 shadow-sm space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D2DEEA] pb-3">
-                <div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold">
-                    Certificate &amp; Bundle Download Approval Requests
-                  </span>
-                  <h2 className="text-lg font-extrabold text-[#1A2138] mt-1">
-                    Approve / Allow User Certificate Downloads (Auto-Closes on Click)
-                  </h2>
-                  <p className="text-xs text-[#4A5568] font-medium">
-                    When a user submits a Certificate Unlock or Bundle payment request, it appears here. Clicking <strong>Accept</strong>, <strong>Reject</strong>, or <strong>Delete</strong> processes the request, logs verified revenue in the Revenue Ledger, and automatically closes the request from this queue.
-                  </p>
-                </div>
-              </div>
-
-              {sortedPaymentRequests.filter(
-                (r) =>
-                  Boolean(r.certificateCourseId) ||
-                  r.subscriptionPlan === 'certificate_unlock' ||
-                  r.amount?.toLowerCase().includes('certificate')
-              ).length === 0 ? (
-                <div className="p-4 rounded-2xl bg-[#F0F6FC] border border-[#D2DEEA] text-xs font-semibold text-[#4A5568] text-center">
-                  No pending Certificate Download requests at the moment.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                  {sortedPaymentRequests
-                    .filter(
-                      (r) =>
-                        Boolean(r.certificateCourseId) ||
-                        r.subscriptionPlan === 'certificate_unlock' ||
-                        r.amount?.toLowerCase().includes('certificate')
-                    )
-                    .map((req) => (
-                      <div
-                        key={req.id}
-                        className="p-4 rounded-2xl border space-y-2.5 bg-[#FFFDF5] border-2 border-[#F59E0B]"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="text-sm font-extrabold text-[#1A2138]">
-                              {req.userName} ({req.userEmail})
-                            </div>
-                            <div className="text-xs font-extrabold text-[#105E9A] mt-0.5">
-                              Course: {req.certificateCourseTitle || req.notes}
-                            </div>
-                            {req.certificateNumber && (
-                              <div className="text-xs font-mono font-bold text-slate-800">
-                                Certificate ID: {req.certificateNumber}
-                              </div>
-                            )}
-                            <div className="text-xs text-[#4A5568] mt-0.5">
-                              {req.paymentMethod} • {req.amount} • TID: {req.transactionId}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-200 text-amber-950">
-                              PENDING
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleActionAndAutoClosePaymentRequest(
-                                  req,
-                                  'delete'
-                                )
-                              }
-                              className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 cursor-pointer"
-                              title="Delete and close this request"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-
-                        {req.receiptImageUrl && (
-                          <div className="rounded-xl overflow-hidden border border-[#D2DEEA] bg-white p-2">
-                            <img
-                              src={req.receiptImageUrl}
-                              alt="Certificate Fee Receipt"
-                              className="max-h-36 mx-auto object-contain rounded-lg"
-                            />
-                          </div>
-                        )}
-
-                        <div className="grid grid-cols-3 gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleActionAndAutoClosePaymentRequest(
-                                req,
-                                'verified'
-                              )
-                            }
-                            className="py-2 px-2.5 rounded-xl bg-[#1673B8] hover:bg-[#105E9A] text-white text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Accept</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleActionAndAutoClosePaymentRequest(
-                                req,
-                                'rejected'
-                              )
-                            }
-                            className="py-2 px-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                            <span>Reject</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleActionAndAutoClosePaymentRequest(
-                                req,
-                                'delete'
-                              )
-                            }
-                            className="py-2 px-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Delete</span>
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              )}
-            </div>
               </>
             )}
 

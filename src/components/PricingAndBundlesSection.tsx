@@ -22,6 +22,7 @@ import {
   getLocalizedBundlePricing,
   getLocalizedCertificateFee
 } from '../lib/geoCurrency';
+import { compressImageFile } from '../lib/storage';
 
 export interface CertificateBundleOption {
   id: 'single-1' | 'bundle-3' | 'bundle-5' | 'bundle-13';
@@ -558,16 +559,32 @@ export const CertificateBundleOffersCard: React.FC<
     });
   };
 
-  const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleReceiptUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setReceiptDataUrl(reader.result);
+    try {
+      let compressed = await compressImageFile(file, 960, 0.72);
+      if (compressed.dataUrl.length > 360000) {
+        compressed = await compressImageFile(file, 720, 0.56);
       }
-    };
-    reader.readAsDataURL(file);
+      if (compressed.dataUrl.length > 410000) {
+        compressed = await compressImageFile(file, 540, 0.45);
+      }
+      setReceiptDataUrl(compressed.dataUrl);
+      setFeedbackMsg(null);
+    } catch {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string' && reader.result.length <= 410000) {
+          setReceiptDataUrl(reader.result);
+        } else {
+          setFeedbackMsg(
+            'Receipt image is too large. Please choose a smaller JPG/PNG screenshot or submit with your Transaction ID.'
+          );
+        }
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleSubmitForm = async (e: React.FormEvent) => {
