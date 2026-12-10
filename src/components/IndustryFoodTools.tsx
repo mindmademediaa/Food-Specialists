@@ -1215,7 +1215,7 @@ export const FoodAuthorityLimitsLookupTool: React.FC = () => {
           <span>Statutory Standards &amp; Critical Limits Reference</span>
         </div>
         <h2 className="text-lg sm:text-xl font-black text-[#1A2138]">
-          Food Authority Limits Quick Lookup (PFA / PSQCA / SFDA / Codex / EU / FDA / ISO)
+          Food Permissible Limits (PFA / PSQCA / SFDA / Codex / EU / FDA / ISO)
         </h2>
         <p className="text-xs text-[#5A6C84] max-w-3xl">
           Comprehensive international &amp; national statutory critical limits: MRLs, microbiological criteria, heavy metals, mycotoxins, dairy/oil/water/honey standards, infant formula, and plant hygiene swabs across PFA, PSQCA, GCC SFDA/GSO, Codex Alimentarius, EFSA/EU, US FDA, and FSSAI/ISO.

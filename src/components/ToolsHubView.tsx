@@ -1112,7 +1112,7 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
                 onClick={handleEnableFactoryOfflinePack}
                 disabled={isSavingOfflinePack}
                 className="px-3 py-2 rounded-xl bg-[#F0F6FC] hover:bg-[#DCE9F6] border border-[#1673B8]/40 text-[#1A2138] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                title="Save calculators, Food Authority limits & 13 course modules for offline Factory Floor use"
+                title="Save calculators, Food Permissible Limits & 13 course modules for offline Factory Floor use"
               >
                 <Wifi className={`w-3.5 h-3.5 ${isOnline ? 'text-emerald-600' : 'text-amber-600'}`} />
                 <span>
@@ -1220,7 +1220,7 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
               {
                 id: 'authority-limits' as ActiveToolSection,
                 category: 'quality-audit' as const,
-                title: 'Food Authority Limits Lookup',
+                title: 'Food Permissible Limits',
                 subtitle: 'Compare PFA, PSQCA, SFDA & Codex limits instantly.',
                 tier: '100% FREE' as const,
                 icon: ShieldCheck,

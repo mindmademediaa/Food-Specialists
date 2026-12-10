@@ -87,7 +87,7 @@ const TOOL_LABELS: Record<string, string> = {
   'citation-generator': 'Citation & Reference Generator',
   'nutrition-label': 'Nutrition Facts Label Generator',
   'templates-vault': 'QA/QC, ISO 9001, FSSC 22000 & HACCP Vault',
-  'authority-limits': 'Food Authority Limits Lookup',
+  'authority-limits': 'Food Permissible Limits',
   'complaint-handling': 'Complaint Handling & QR CAPA'
 };
 

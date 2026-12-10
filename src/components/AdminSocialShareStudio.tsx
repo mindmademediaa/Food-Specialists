@@ -82,7 +82,7 @@ export const AdminSocialShareStudio: React.FC<AdminSocialShareStudioProps> = ({
           'Instant browser-based QA/QC, Lab & Dairy batch calculations',
           'ISO 9001, FSSC 22000 & HACCP Company Document Builder Vault',
           'QR Code Customer Complaint Intake & RCA/CAPA Tracking',
-          'Food Authority Limits Lookup (PFA, PSQCA, SFDA, Codex)'
+          'Food Permissible Limits (PFA, PSQCA, SFDA, Codex)'
         ],
         hashtags: '#FoodScience #QAQC #FoodSafety #HACCP #ISO22000',
         mockup: {
@@ -249,7 +249,7 @@ export const AdminSocialShareStudio: React.FC<AdminSocialShareStudioProps> = ({
         id: 'tool-authority-limits',
         category: 'tools',
         badge: 'Regulatory Limits Bank',
-        title: 'Food Authority Limits Lookup (PFA / PSQCA / SFDA / Codex)',
+        title: 'Food Permissible Limits (PFA / PSQCA / SFDA / Codex)',
         subtitle:
           'Instant statutory limit search for Dairy, Aflatoxin M1, Water TDS, Oils, Spices & Microbiology.',
         url: `${PORTAL_BASE_URL}/?section=tools&tool=authority-limits`,

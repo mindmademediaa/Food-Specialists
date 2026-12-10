@@ -6259,7 +6259,7 @@ export default function App() {
                         </span>
                       </div>
                       <h3 className="text-xs sm:text-sm font-extrabold text-[#1A2138] leading-snug pt-0.5">
-                        Authority Limits &amp; E-Numbers
+                        Food Permissible Limits
                       </h3>
                       <p className="text-[11px] text-[#5A6C84] font-medium leading-snug line-clamp-1">
                         PFA, PSQCA, SFDA, Codex &amp; Halal additive checks.

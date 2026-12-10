@@ -103,7 +103,7 @@ const TOOL_SEO_METADATA: Record<
   },
   'authority-limits': {
     title:
-      'Food Authority Limits Quick Lookup (PFA / PSQCA / SFDA / Codex) | Food Science Portal',
+      'Food Permissible Limits (PFA / PSQCA / SFDA / Codex) | Food Science Portal',
     description:
       'Instant statutory critical limit lookup for Dairy Fat/SNF, Aflatoxin M1, Bottled Water TDS, Edible Oils, Spices, and Microbiology across PFA, PSQCA, SFDA, and Codex.'
   },
@@ -352,7 +352,7 @@ export const SEODirectoryFooter: React.FC<SEODirectoryFooterProps> = ({
     },
     {
       id: 'authority-limits',
-      label: 'Food Authority Limits Quick Lookup (PFA / PSQCA / SFDA / Codex)'
+      label: 'Food Permissible Limits (PFA / PSQCA / SFDA / Codex)'
     },
     {
       id: 'complaint-handling',
