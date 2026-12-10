@@ -205,11 +205,6 @@ const LegalComplianceModal = lazyWithRetry(() =>
     default: m.LegalComplianceModal
   }))
 );
-const SupportAgentWidget = lazyWithRetry(() =>
-  import('./components/SupportAgentWidget').then((m) => ({
-    default: m.SupportAgentWidget
-  }))
-);
 const ShareTargetModal = lazyWithRetry(() =>
   import('./components/ShareTargetModal').then((m) => ({
     default: m.ShareTargetModal
@@ -10275,20 +10270,6 @@ export default function App() {
             />
           </Suspense>
         )}
-
-        {/* FLOATING SUPPORT AND HELP, ISSUE HIGHLIGHT & CUSTOM OPINION WIDGET */}
-        <Suspense fallback={null}>
-          <SupportAgentWidget
-            user={myProfile}
-            isSignedIn={Boolean(authUser)}
-            isUserPaid={Boolean(isCurrentUserPaid && !hasExpiredPremium)}
-            routeName={route.name}
-            activeToolSection={activeToolSection}
-            myTickets={supportTickets}
-            paymentGateway={liveGateway}
-            onOpenAuthModal={() => setShowGuestAuthModal(true)}
-          />
-        </Suspense>
 
         {/* SHARED PICTURE TO JOB / SCHOLARSHIP PUBLISHER MODAL (PWA Share Target) */}
         {showShareTargetModal && (

@@ -1588,7 +1588,7 @@ export const AdminWebsiteAnalyticsDashboard: React.FC<
 
           <div className="space-y-1.5 pt-1">
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-              Visitor Web Browsers &amp; Support Health
+              Visitor Web Browsers
             </p>
             <div className="flex flex-wrap gap-2">
               {analytics.topBrowsers.map(([br, cnt]) => (
@@ -1599,33 +1599,208 @@ export const AdminWebsiteAnalyticsDashboard: React.FC<
                   {br}: <strong className="text-[#1673B8]">{cnt}</strong>
                 </span>
               ))}
-              <span className="px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-extrabold text-emerald-800">
-                Support Tickets: {supportTickets.length}
-              </span>
             </div>
           </div>
         </div>
       </div>
 
       {/* SECTION 5: LIVE & RECENT VISITOR SESSION LOG (DETAILED INDIVIDUAL VISITOR JOURNEY) */}
-      <div className="bg-white border border-[#D2DEEA] rounded-[24px] p-5 shadow-xs space-y-4">
+      <div className="bg-white border border-[#D2DEEA] rounded-[22px] sm:rounded-[24px] p-3.5 sm:p-5 shadow-xs space-y-4 min-w-0 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D2DEEA] pb-3">
-          <div>
+          <div className="min-w-0">
             <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase tracking-wider">
               Individual Visitor Session Inspector
             </span>
-            <h3 className="text-base font-extrabold text-[#1A2138] mt-0.5">
+            <h3 className="text-sm sm:text-base font-extrabold text-[#1A2138] mt-1 leading-snug break-words">
               9. Detailed Visitor Activity Log (Who Visited, From Where, Stay Time, Pages, Searches &amp; Exams)
             </h3>
           </div>
-          <span className="text-xs font-extrabold text-[#1673B8]">
+          <span className="text-xs font-extrabold text-[#1673B8] shrink-0">
             Showing {Math.min(50, filteredSessions.length)} of{' '}
             {filteredSessions.length} recorded sessions
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+        {/* MOBILE & TABLET CARD VIEW (Row-Wise Structured Cards — Zero Overflow / Zero Vertical Text) */}
+        <div className="block lg:hidden space-y-3">
+          {filteredSessions.length === 0 ? (
+            <div className="py-8 px-4 text-center text-xs text-slate-500 font-semibold rounded-2xl bg-[#F8FBFF] border border-[#D2DEEA]">
+              No visitor sessions match your current filter. Browse the app in a user tab to see real-time telemetry appear immediately!
+            </div>
+          ) : (
+            filteredSessions.slice(0, 50).map((s) => {
+              const isLive = isSessionLiveNow(s.lastActiveAt);
+              const pagesList = s.pagesVisited?.length
+                ? s.pagesVisited
+                : [s.currentSection];
+              const toolsList = s.toolsOpened || [];
+              const searchesList = s.searches || [];
+              const examsList = s.examAttempts || [];
+              const dateStr = s.lastActiveAt
+                ? new Date(s.lastActiveAt).toLocaleDateString('en-GB', {
+                    day: '2-digit',
+                    month: 'short'
+                  })
+                : 'Today';
+              const timeStr = s.lastActiveAt
+                ? new Date(s.lastActiveAt).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                  })
+                : '';
+
+              return (
+                <div
+                  key={`mob-${s.id}`}
+                  className="p-3.5 rounded-2xl border border-[#D2DEEA] bg-[#F8FBFF] space-y-2.5 min-w-0 overflow-hidden"
+                >
+                  {/* Row 1: Visitor Name, Badges & Last Active */}
+                  <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#D2DEEA]/80">
+                    <div className="flex items-start gap-2 min-w-0 flex-1">
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1.5 ${
+                          isLive
+                            ? 'bg-emerald-500 animate-pulse'
+                            : 'bg-slate-300'
+                        }`}
+                        title={isLive ? 'Online Now' : 'Offline'}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-extrabold text-[#1A2138] break-words">
+                            {s.userName || 'Guest Visitor'}
+                          </span>
+                          {s.isPaidUser && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9.5px] font-black shrink-0">
+                              PAID
+                            </span>
+                          )}
+                          {s.isReturningVisitor && (
+                            <span className="px-1.5 py-0.5 rounded bg-sky-100 text-[#1673B8] text-[9.5px] font-black shrink-0">
+                              RETURNING
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-500 font-medium break-all mt-0.5">
+                          {s.userEmail || `ID: ${s.visitorId.slice(0, 12)}`}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0 whitespace-nowrap">
+                      <div className="text-[11px] font-extrabold text-[#1A2138]">
+                        {dateStr}
+                      </div>
+                      {timeStr && (
+                        <div className="text-[10px] text-slate-500 font-mono">
+                          {timeStr}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Row 2: Location & Stay Time */}
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <div className="bg-white rounded-xl p-2 border border-[#D2DEEA]/70 min-w-0">
+                      <div className="text-[9.5px] font-extrabold uppercase text-slate-400">
+                        Location
+                      </div>
+                      <div className="font-extrabold text-[#1A2138] truncate">
+                        {s.city && s.city !== 'Detecting...'
+                          ? s.city
+                          : 'Local City'}
+                      </div>
+                      <div className="text-[10px] text-slate-500 truncate">
+                        {s.countryName} ({s.countryCode})
+                      </div>
+                    </div>
+
+                    <div className="bg-white rounded-xl p-2 border border-[#D2DEEA]/70 min-w-0">
+                      <div className="text-[9.5px] font-extrabold uppercase text-slate-400">
+                        Stay Time
+                      </div>
+                      <div className="font-black text-purple-900 tabular-nums">
+                        {formatDurationHuman(s.durationSeconds || 15)}
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        {s.pageViewsCount || 1} page views
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Row 3: Device & Source */}
+                  <div className="bg-white rounded-xl px-2.5 py-2 border border-[#D2DEEA]/70 flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                    <span className="font-bold text-[#1A2138]">
+                      {s.deviceType} · {s.osName}
+                    </span>
+                    <span className="text-slate-500 font-semibold">
+                      {s.referrerSource || 'Direct'} · {s.browserName}
+                    </span>
+                  </div>
+
+                  {/* Row 4: Pages & Tools Visited */}
+                  <div className="space-y-1">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                      Pages &amp; Tools Visited
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {pagesList.map((p) => (
+                        <span
+                          key={p}
+                          className="px-2 py-0.5 rounded-md bg-[#EBF4FC] text-[#1673B8] text-[10.5px] font-extrabold"
+                        >
+                          {SECTION_LABELS_MAP[p] || p}
+                        </span>
+                      ))}
+                      {toolsList.map((t) => (
+                        <span
+                          key={t}
+                          className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10.5px] font-extrabold"
+                        >
+                          {TOOL_LABELS_MAP[t] || t}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Row 5: Searches & Exams */}
+                  {(searchesList.length > 0 || examsList.length > 0) && (
+                    <div className="space-y-1 pt-1 border-t border-[#D2DEEA]/60">
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                        Searches &amp; Exams
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {searchesList.slice(-3).map((sr, idx) => (
+                          <span
+                            key={`msr-${idx}`}
+                            className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 text-[10.5px] font-extrabold break-words"
+                          >
+                            &ldquo;{sr.term}&rdquo;
+                          </span>
+                        ))}
+                        {examsList.map((ex, idx) => (
+                          <span
+                            key={`mex-${idx}`}
+                            className={`px-2 py-0.5 rounded-md text-[10.5px] font-extrabold ${
+                              ex.passed
+                                ? 'bg-emerald-100 text-emerald-900'
+                                : 'bg-rose-100 text-rose-900'
+                            }`}
+                          >
+                            Exam: {ex.scorePercentage}% ({ex.passed ? 'PASS' : 'FAIL'})
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* DESKTOP TABLE VIEW (Protected with min-w so columns never crush vertically) */}
+        <div className="hidden lg:block overflow-x-auto">
+          <table className="w-full min-w-[880px] text-left border-collapse">
             <thead>
               <tr className="border-b border-[#D2DEEA] text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500 bg-[#F8FBFF]">
                 <th className="py-2.5 px-3">Visitor / Member</th>
@@ -1666,12 +1841,12 @@ export const AdminWebsiteAnalyticsDashboard: React.FC<
                             <div className="font-extrabold text-[#1A2138] flex items-center gap-1.5">
                               <span>{s.userName || 'Guest Visitor'}</span>
                               {s.isPaidUser && (
-                                <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[9.5px] font-black">
+                                <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9.5px] font-black">
                                   PAID
                                 </span>
                               )}
                               {s.isReturningVisitor && (
-                                <span className="px-1.5 py-0.2 rounded bg-sky-100 text-[#1673B8] text-[9.5px] font-black">
+                                <span className="px-1.5 py-0.5 rounded bg-sky-100 text-[#1673B8] text-[9.5px] font-black">
                                   RETURNING
                                 </span>
                               )}
@@ -1683,7 +1858,7 @@ export const AdminWebsiteAnalyticsDashboard: React.FC<
                         </div>
                       </td>
 
-                      <td className="py-3 px-3">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <div className="font-extrabold text-[#1A2138]">
                           {s.city && s.city !== 'Detecting...'
                             ? s.city
@@ -1694,7 +1869,7 @@ export const AdminWebsiteAnalyticsDashboard: React.FC<
                         </div>
                       </td>
 
-                      <td className="py-3 px-3">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <span className="px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 font-black tabular-nums">
                           {formatDurationHuman(s.durationSeconds || 15)}
                         </span>
@@ -1703,7 +1878,7 @@ export const AdminWebsiteAnalyticsDashboard: React.FC<
                         </div>
                       </td>
 
-                      <td className="py-3 px-3">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <div className="font-bold text-[#1A2138]">
                           {s.deviceType} · {s.osName}
                         </div>
@@ -1742,7 +1917,7 @@ export const AdminWebsiteAnalyticsDashboard: React.FC<
                                   key={idx}
                                   className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-extrabold"
                                 >
-                                  🔍 &ldquo;{sr.term}&rdquo;
+                                  &ldquo;{sr.term}&rdquo;
                                 </span>
                               ))}
                             </div>
@@ -1758,7 +1933,7 @@ export const AdminWebsiteAnalyticsDashboard: React.FC<
                                       : 'bg-rose-100 text-rose-900'
                                   }`}
                                 >
-                                  🎓 {ex.scorePercentage}% ({ex.passed ? 'PASS' : 'FAIL'})
+                                  {ex.scorePercentage}% ({ex.passed ? 'PASS' : 'FAIL'})
                                 </span>
                               ))}
                             </div>

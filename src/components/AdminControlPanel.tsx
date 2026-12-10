@@ -104,7 +104,6 @@ export type AdminSectionTab =
   | 'certificates'
   | 'trainings'
   | 'payments'
-  | 'support'
   | 'social'
   | 'flyer'
   | 'storage';
@@ -236,7 +235,6 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
         'certificates',
         'trainings',
         'payments',
-        'support',
         'social',
         'flyer',
         'storage'
@@ -1199,14 +1197,13 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
   };
 
   // Comprehensive Revenue Ledger (Verified Subscriptions + Verified Certificates/Bundles + Direct/Manual Entries)
-  const revenueLedger = useMemo(() => {
-    const items: ManualRevenueEntry[] = [];
-    const seenPaymentIds = new Set<string>();
+  // Automatically deduplicates repeated verified entries for the same member & payment so each payment shows ONCE only.
+  const { revenueLedger, duplicateLedgerIds } = useMemo(() => {
+    const rawItems: ManualRevenueEntry[] = [];
 
     // 1. All verified payment requests (Subscriptions + Certificates + Bundles)
     for (const req of paymentRequests) {
       if (req.status !== 'verified') continue;
-      seenPaymentIds.add(req.id);
       const isCertOrBundle =
         Boolean(req.certificateCourseId) ||
         req.subscriptionPlan === 'certificate_unlock' ||
@@ -1217,7 +1214,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
         (req.notes || '').toLowerCase().includes('bundle');
       const amountRs = parseAmountRsFromRequest(req);
 
-      items.push({
+      rawItems.push({
         id: `rev-req-${req.id}`,
         userName: req.userName || 'Member',
         userEmail: req.userEmail || '',
@@ -1239,21 +1236,100 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
         paymentMethod: req.paymentMethod || 'JazzCash / EasyPaisa',
         transactionId: req.transactionId || 'Verified',
         recordedAt:
-          req.verifiedAt || req.submittedAt || new Date().toISOString()
+          req.verifiedAt || req.approvedAt || req.submittedAt || new Date().toISOString()
       });
     }
 
     // 2. Manual revenue entries saved by Admin in storageConfig
     const manualList = storageConfig.manualRevenueEntries || [];
     for (const entry of manualList) {
-      items.push(entry);
+      rawItems.push(entry);
     }
 
-    // Sort newest first
-    return items.sort((a, b) =>
+    // Sort newest & most informative records first so deduplication keeps the cleanest primary record
+    const genericTxIds = new Set([
+      '',
+      'verified',
+      'screenshot-uploaded',
+      'submitted-pending-verify',
+      'not provided'
+    ]);
+    const sortedRaw = [...rawItems].sort((a, b) => {
+      const aHasRealTx = !genericTxIds.has((a.transactionId || '').trim().toLowerCase());
+      const bHasRealTx = !genericTxIds.has((b.transactionId || '').trim().toLowerCase());
+      if (aHasRealTx !== bHasRealTx) return aHasRealTx ? -1 : 1;
+      return (b.recordedAt || '').localeCompare(a.recordedAt || '');
+    });
+
+    const deduped: ManualRevenueEntry[] = [];
+    const seenPrimaryKeys = new Set<string>();
+    const seenTxKeys = new Set<string>();
+    const dupIds: string[] = [];
+
+    for (const item of sortedRaw) {
+      const normEmail = (item.userEmail || '').trim().toLowerCase();
+      const normName = (item.userName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const userKey = normEmail || normName || item.id;
+      const normTx = (item.transactionId || '').trim().toLowerCase();
+      const normTitle = (item.itemTitle || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const amt = Math.round(Number(item.amountRs) || 0);
+
+      // Deduplicate by identical member + category + item + amount (prevents e.g. Muneeb Khan Rs. 100 appearing multiple times)
+      const primaryKey = `${userKey}|${item.category}|${normTitle}|${amt}`;
+      const txKey =
+        normTx && !genericTxIds.has(normTx) ? `${userKey}|tx:${normTx}` : '';
+
+      if (seenPrimaryKeys.has(primaryKey) || (txKey && seenTxKeys.has(txKey))) {
+        dupIds.push(item.id);
+        continue;
+      }
+
+      seenPrimaryKeys.add(primaryKey);
+      if (txKey) seenTxKeys.add(txKey);
+      deduped.push(item);
+    }
+
+    // Final sort newest first
+    deduped.sort((a, b) =>
       (b.recordedAt || '').localeCompare(a.recordedAt || '')
     );
+
+    return { revenueLedger: deduped, duplicateLedgerIds: dupIds };
   }, [paymentRequests, storageConfig.manualRevenueEntries, liveMonthlyFee, liveYearlyFee]);
+
+  const handlePurgeDuplicateRevenueRecords = async () => {
+    if (duplicateLedgerIds.length === 0) return;
+    const reqIdsToDelete = duplicateLedgerIds
+      .filter((id) => id.startsWith('rev-req-'))
+      .map((id) => id.replace(/^rev-req-/, ''));
+    const manualIdsToDelete = new Set(
+      duplicateLedgerIds.filter((id) => id.startsWith('rev-manual-'))
+    );
+
+    for (const reqId of reqIdsToDelete) {
+      try {
+        await onDeletePaymentRequest(reqId);
+      } catch {
+        // ignore individual delete errors
+      }
+    }
+    if (manualIdsToDelete.size > 0) {
+      const nextManual = (storageConfig.manualRevenueEntries || []).filter(
+        (e) => !manualIdsToDelete.has(e.id)
+      );
+      if (onSaveManualRevenueEntries) {
+        await onSaveManualRevenueEntries(nextManual);
+      } else {
+        onChangeStorageConfig({
+          ...storageConfig,
+          manualRevenueEntries: nextManual
+        });
+      }
+    }
+    onSetBanner(
+      `Cleaned ${duplicateLedgerIds.length} duplicate payment record(s) from database!`
+    );
+  };
 
   const filteredRevenueLedger = useMemo(() => {
     const q = revSearchQuery.trim().toLowerCase();
@@ -2550,22 +2626,15 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                       icon: Database
                     },
                     {
-                      id: 'support' as AdminSectionTab,
-                      title: '8. Support Issues & Custom Opinions',
-                      desc: 'Review user issue highlights, personal custom opinions/ratings, AI chat context & reply directly to users',
-                      badge: `${supportTickets.filter((t) => t.status !== 'resolved').length} Open (${supportTickets.length})`,
-                      icon: Headset
-                    },
-                    {
                       id: 'social' as AdminSectionTab,
-                      title: '9. Social Media Tool & Page Publisher',
+                      title: '8. Social Media Tool & Page Publisher',
                       desc: 'Share any tool, calculator, course, or page on LinkedIn/Facebook with Interface + Benefits Card (PNG)',
                       badge: '16 Tools + 6 Pages',
                       icon: Share2
                     },
                     {
                       id: 'flyer' as AdminSectionTab,
-                      title: '10. Website Launch Ad & Promotional Flyer',
+                      title: '9. Website Launch Ad & Promotional Flyer',
                       desc: 'Create & download high-res Website Launch Flyer (PNG) showcasing Tools, Study & Free vs Paid Membership',
                       badge: 'Launch Flyer PNG',
                       icon: Megaphone
@@ -4018,6 +4087,19 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {duplicateLedgerIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handlePurgeDuplicateRevenueRecords}
+                      className="w-full sm:w-auto px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        Purge {duplicateLedgerIds.length} Hidden Duplicate
+                        {duplicateLedgerIds.length === 1 ? '' : 's'}
+                      </span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleDownloadRevenueCsv}
@@ -8897,334 +8979,6 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
         )}
 
         {/* =====================================================================
-            TAB 10: SUPPORT ISSUES & PERSONAL CUSTOM OPINIONS
-           ===================================================================== */}
-        {activeTab === 'support' && (
-          <div className="space-y-4">
-            <div className="bg-white border border-[#D2DEEA] rounded-[24px] p-5 shadow-xs space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D2DEEA] pb-3">
-                <div>
-                  <h2 className="text-base sm:text-lg font-extrabold text-[#1A2138]">
-                    Support Issues &amp; Custom Opinions
-                  </h2>
-                  <p className="text-xs text-[#4A5568]">
-                    Real-time submissions from Support and Help, including user custom opinions/ratings, issue highlights, page/tool context, and direct Admin replies.
-                  </p>
-                </div>
-                <input
-                  type="text"
-                  value={supportSearch}
-                  onChange={(e) => setSupportSearch(e.target.value)}
-                  placeholder="Search user, subject, or message..."
-                  className="px-3 py-2 rounded-xl bg-[#F0F6FC] border border-[#D2DEEA] text-xs font-semibold text-[#1A2138] w-full sm:w-64"
-                />
-              </div>
-
-              {/* KPI SUMMARY STRIP */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {[
-                  {
-                    label: 'Open / Pending',
-                    val: String(supportTickets.filter((t) => t.status !== 'resolved').length)
-                  },
-                  {
-                    label: 'Custom Opinions',
-                    val: String(supportTickets.filter((t) => t.requestType === 'custom_opinion').length)
-                  },
-                  {
-                    label: 'Issues Highlighted',
-                    val: String(
-                      supportTickets.filter(
-                        (t) =>
-                          t.requestType === 'issue_report' ||
-                          t.requestType === 'admin_chat'
-                      ).length
-                    )
-                  },
-                  {
-                    label: 'Resolved',
-                    val: String(supportTickets.filter((t) => t.status === 'resolved').length)
-                  }
-                ].map((kpi) => (
-                  <div
-                    key={kpi.label}
-                    className="rounded-xl bg-[#F0F6FC] border border-[#D2DEEA] p-3"
-                  >
-                    <div className="text-[11px] font-semibold text-[#4A5568]">
-                      {kpi.label}
-                    </div>
-                    <div className="text-xl font-extrabold text-[#1A2138] font-mono tabular-nums mt-0.5">
-                      {kpi.val}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* SEGMENTED FILTERS */}
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  { id: 'all' as const, label: `All (${supportTickets.length})` },
-                  {
-                    id: 'open' as const,
-                    label: `Open / In Review (${supportTickets.filter((t) => t.status !== 'resolved').length})`
-                  },
-                  {
-                    id: 'custom_opinion' as const,
-                    label: `Custom Opinions (${supportTickets.filter((t) => t.requestType === 'custom_opinion').length})`
-                  },
-                  {
-                    id: 'issue_report' as const,
-                    label: `Issues (${supportTickets.filter((t) => t.requestType === 'issue_report' || t.requestType === 'admin_chat').length})`
-                  }
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setSupportFilter(tab.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                      supportFilter === tab.id
-                        ? 'bg-[#1673B8] text-white'
-                        : 'bg-[#F8FAFC] border border-[#D2DEEA] text-[#1A2138] hover:bg-[#F0F6FC]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* TICKETS QUEUE */}
-              <div className="space-y-3">
-                {supportTickets
-                  .filter((t) => {
-                    if (supportFilter === 'open') return t.status !== 'resolved';
-                    if (supportFilter === 'issue_report') {
-                      return t.requestType === 'issue_report' || t.requestType === 'admin_chat';
-                    }
-                    if (supportFilter !== 'all') return t.requestType === supportFilter;
-                    return true;
-                  })
-                  .filter((t) => {
-                    const q = supportSearch.trim().toLowerCase();
-                    if (!q) return true;
-                    return (
-                      t.userName.toLowerCase().includes(q) ||
-                      (t.userEmail || '').toLowerCase().includes(q) ||
-                      t.subject.toLowerCase().includes(q) ||
-                      t.message.toLowerCase().includes(q) ||
-                      t.pageContext.toLowerCase().includes(q)
-                    );
-                  })
-                  .map((ticket) => {
-                    const replyVal =
-                      supportReplyDrafts[ticket.id] ?? ticket.adminReply ?? '';
-                    const statusVal =
-                      supportStatusDrafts[ticket.id] ?? ticket.status;
-                    const cleanDigits = (ticket.userPhone || '').replace(/\D/g, '');
-                    const transcriptOpen = expandedTranscriptId === ticket.id;
-
-                    return (
-                      <div
-                        key={ticket.id}
-                        className="rounded-2xl border border-[#D2DEEA] bg-[#F8FAFC] p-4 space-y-3"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#D2DEEA] pb-2.5">
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#4A5568]">
-                              <span className="font-bold text-[#1673B8]">
-                                {ticket.requestType === 'custom_opinion'
-                                  ? 'Custom Opinion'
-                                  : ticket.requestType === 'admin_chat'
-                                  ? 'Support Request'
-                                  : 'Issue Highlight'}
-                              </span>
-                              <span>·</span>
-                              <span className="font-mono uppercase font-semibold">
-                                {ticket.userPlan}
-                              </span>
-                              <span>·</span>
-                              <span className="font-mono tabular-nums">
-                                {(ticket.createdAt || '').slice(0, 16).replace('T', ' ')}
-                              </span>
-                            </div>
-                            <h3 className="text-sm font-extrabold text-[#1A2138]">
-                              {ticket.subject}
-                            </h3>
-                            <p className="text-[11px] font-semibold text-[#4A5568]">
-                              From: <span className="text-[#1A2138]">{ticket.userName}</span>
-                              {ticket.userEmail ? ` · ${ticket.userEmail}` : ''}
-                              {ticket.userPhone ? ` · ${ticket.userPhone}` : ''} · Context:{' '}
-                              <span className="text-[#1673B8]">{ticket.pageContext}</span>
-                            </p>
-                          </div>
-
-                          <div className="flex items-center gap-2 shrink-0">
-                            {typeof ticket.rating === 'number' && (
-                              <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700">
-                                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-                                <span className="font-mono tabular-nums">{ticket.rating}/5</span>
-                              </span>
-                            )}
-                            <span
-                              className={`text-[11px] font-mono font-bold uppercase ${
-                                ticket.status === 'resolved'
-                                  ? 'text-emerald-700'
-                                  : ticket.status === 'in_review'
-                                  ? 'text-amber-700'
-                                  : 'text-rose-700'
-                              }`}
-                            >
-                              {ticket.status.replace('_', ' ')}
-                            </span>
-                            {onDeleteSupportTicket && (
-                              <button
-                                type="button"
-                                onClick={() => onDeleteSupportTicket(ticket.id)}
-                                title="Delete Request"
-                                className="p-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        <p className="text-xs text-[#1A2138] whitespace-pre-wrap bg-white border border-[#D2DEEA] rounded-xl p-3">
-                          {ticket.message}
-                        </p>
-
-                        {ticket.userFollowUp && (
-                          <div className="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-950">
-                            <span className="font-bold">User Follow-Up: </span>
-                            {ticket.userFollowUp}
-                          </div>
-                        )}
-
-                        {ticket.chatTranscript && ticket.chatTranscript.length > 0 && (
-                          <div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedTranscriptId(transcriptOpen ? null : ticket.id)
-                              }
-                              className="text-[11px] font-bold text-[#1673B8] hover:underline cursor-pointer"
-                            >
-                              {transcriptOpen
-                                ? `Hide AI Chat Transcript (${ticket.chatTranscript.length} msgs)`
-                                : `View AI Chat Transcript (${ticket.chatTranscript.length} msgs)`}
-                            </button>
-                            {transcriptOpen && (
-                              <div className="mt-2 p-2.5 rounded-xl bg-white border border-[#D2DEEA] max-h-48 overflow-y-auto space-y-1.5 text-[11px]">
-                                {ticket.chatTranscript.map((m, i) => (
-                                  <div key={i}>
-                                    <span className="font-bold uppercase text-slate-600">
-                                      {m.role === 'user' ? 'User' : 'AI Bot'}:{' '}
-                                    </span>
-                                    <span className="text-slate-800">{m.text}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        {/* ADMIN REPLY & STATUS CONTROLS */}
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end pt-1">
-                          <div className="sm:col-span-7">
-                            <label className="block text-[11px] font-bold text-[#1A2138] mb-1">
-                              Admin Reply (Visible in User&apos;s Support Drawer &amp; Alerts)
-                            </label>
-                            <textarea
-                              rows={2}
-                              value={replyVal}
-                              onChange={(e) =>
-                                setSupportReplyDrafts((prev) => ({
-                                  ...prev,
-                                  [ticket.id]: e.target.value
-                                }))
-                              }
-                              placeholder="Type your response or resolution instructions..."
-                              className="w-full px-3 py-1.5 rounded-xl bg-white border border-[#D2DEEA] text-xs text-[#1A2138]"
-                            />
-                          </div>
-                          <div className="sm:col-span-2">
-                            <label className="block text-[11px] font-bold text-[#1A2138] mb-1">
-                              Status
-                            </label>
-                            <select
-                              value={statusVal}
-                              onChange={(e) =>
-                                setSupportStatusDrafts((prev) => ({
-                                  ...prev,
-                                  [ticket.id]: e.target.value as SupportTicketStatus
-                                }))
-                              }
-                              className="w-full px-2 py-2 rounded-xl bg-white border border-[#D2DEEA] text-xs font-bold text-[#1A2138]"
-                            >
-                              <option value="open">Open</option>
-                              <option value="in_review">In Review</option>
-                              <option value="resolved">Resolved</option>
-                            </select>
-                          </div>
-                          <div className="sm:col-span-3 flex flex-wrap gap-1.5">
-                            <button
-                              type="button"
-                              disabled={savingTicketId === ticket.id}
-                              onClick={async () => {
-                                if (!onReplySupportTicket) return;
-                                setSavingTicketId(ticket.id);
-                                try {
-                                  await onReplySupportTicket(ticket, replyVal, statusVal);
-                                } finally {
-                                  setSavingTicketId(null);
-                                }
-                              }}
-                              className="flex-1 py-2 px-3 rounded-xl bg-[#1673B8] hover:bg-[#105E9A] text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
-                            >
-                              {savingTicketId === ticket.id ? 'Saving...' : 'Save Reply'}
-                            </button>
-                            {cleanDigits && (
-                              <a
-                                href={`https://wa.me/${cleanDigits}?text=${encodeURIComponent(
-                                  replyVal || `Hello ${ticket.userName}, regarding your Food Science Portal request: ${ticket.subject}`
-                                )}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
-                                title="Reply on WhatsApp"
-                              >
-                                WA
-                              </a>
-                            )}
-                            {ticket.userEmail && (
-                              <a
-                                href={`mailto:${ticket.userEmail}?subject=${encodeURIComponent(
-                                  `Re: ${ticket.subject} — Food Science Portal`
-                                )}&body=${encodeURIComponent(replyVal || '')}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold"
-                                title="Reply via Email"
-                              >
-                                Mail
-                              </a>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                {supportTickets.length === 0 && (
-                  <div className="p-6 text-center rounded-2xl bg-[#F8FAFC] border border-[#D2DEEA] text-xs font-semibold text-[#4A5568]">
-                    No user support requests, issue highlights, or custom opinions received yet.
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* =====================================================================
             TAB 11: SOCIAL MEDIA TOOL & PAGE PUBLISHER (social)
            ===================================================================== */}
         {activeTab === 'social' && (
@@ -9381,10 +9135,6 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                   label: `Scholarships (${scholarships.length})`
                 },
                 { id: 'payments' as AdminSectionTab, label: 'Payments' },
-                {
-                  id: 'support' as AdminSectionTab,
-                  label: `Support (${supportTickets.filter((t) => t.status !== 'resolved').length})`
-                },
                 { id: 'social' as AdminSectionTab, label: 'Social Share' },
                 { id: 'flyer' as AdminSectionTab, label: 'Launch Flyer' }
               ]
