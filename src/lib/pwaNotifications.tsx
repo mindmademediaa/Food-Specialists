@@ -88,7 +88,6 @@ export async function saveFactoryFloorOfflinePack(): Promise<FactoryOfflinePackM
           './manifest.json',
           './?section=tools',
           './?section=tools&tool=authority-limits',
-          './?section=tools&tool=lab-formula',
           './?section=tools&tool=pearson-square',
           './?section=tools&tool=e-numbers',
           './?section=trainings'

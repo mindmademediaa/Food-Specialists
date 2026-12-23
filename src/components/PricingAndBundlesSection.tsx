@@ -127,24 +127,10 @@ export const FreeVsPremiumComparisonCard: React.FC<
     freeIncluded: boolean;
   }> = [
     {
-      feature: 'Food Industry Jobs & Global Scholarships',
-      category: 'Careers & Grants',
-      free: '100% Free Browse & Direct Apply',
-      premium: '100% Free + Applied Status Tracker & Priority Alerts',
-      freeIncluded: true
-    },
-    {
       feature: '13 Accredited Slide Presentation Courses & 40-MCQ Exams',
       category: 'Training Academy',
       free: '100% Free Study Slides & Final Exam',
       premium: 'Free Study & Exam + Active QR Certificate Registry Status',
-      freeIncluded: true
-    },
-    {
-      feature: 'Lab & Formula Calculator (Sanitizer PPM & Titratable Acidity)',
-      category: 'Laboratory Tools',
-      free: 'On-Screen Live Calculation Only',
-      premium: 'Add Custom Chemicals/Acids + Save Batch Directory + PDF Report',
       freeIncluded: true
     },
     {
@@ -153,13 +139,6 @@ export const FreeVsPremiumComparisonCard: React.FC<
       category: 'Batch Standardization',
       free: 'On-Screen Live Calculation Only',
       premium: 'Save Every Adjusted Batch Log in Directory + Download PDF Report',
-      freeIncluded: true
-    },
-    {
-      feature: 'Lab Solution Molarity/Normality & Moisture/Ash/Yield Calculators',
-      category: 'Analytical QC',
-      free: 'On-Screen Live Calculation Only',
-      premium: 'Cloud Directory History Logging + Official Lab PDF Report',
       freeIncluded: true
     },
     {
@@ -206,7 +185,7 @@ export const FreeVsPremiumComparisonCard: React.FC<
             Free Access vs. Premium Access
           </h2>
           <p className="text-xs text-slate-600 max-w-2xl">
-            All calculators, training slides, 40-MCQ exams, jobs, and scholarships are free to use on-screen. Upgrade to Premium Access to unlock Cloud Directory Data Logging, Daily/Monthly/Yearly Plant Analytics, Custom Chemicals, and Official PDF Audit Reports.
+            All calculators, training slides, and 40-MCQ exams are free to use on-screen. Upgrade to Premium Access to unlock Cloud Directory Data Logging, Daily/Monthly/Yearly Plant Analytics, Custom Chemicals, and Official PDF Audit Reports.
           </p>
         </div>
 

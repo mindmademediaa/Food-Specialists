@@ -2,20 +2,20 @@ import React, { useState } from 'react';
 import {
   Award,
   BookOpen,
-  Briefcase,
   Check,
   CheckCircle2,
   ClipboardCopy,
   Crown,
   Download,
   ExternalLink,
-  GraduationCap,
+  FileCheck2,
   Image as ImageIcon,
   Linkedin,
   Megaphone,
   MessageSquare,
   RotateCcw,
   Share2,
+  ShieldCheck,
   Sparkles,
   Users,
   Wrench
@@ -52,7 +52,7 @@ export const AdminLaunchFlyerStudio: React.FC<AdminLaunchFlyerStudioProps> = ({
     'Food Science Portal — One Complete Hub for Food Scientists, QA/QC & Students'
   );
   const [subheadline, setSubheadline] = useState(
-    'Verified Industry Jobs, Funded Scholarships, 16 Industrial QA/QC Calculators, Exam Prep & Study Materials — All in One Place.'
+    '12 Industrial QA/QC Calculators, Food Standards Vault, Accredited Trainings, Exam Prep & Study Materials — All in One Place.'
   );
   const [websiteUrl, setWebsiteUrl] = useState(DEFAULT_PORTAL_URL);
   const [contactLine, setContactLine] = useState(whatsappContact);
@@ -60,11 +60,11 @@ export const AdminLaunchFlyerStudio: React.FC<AdminLaunchFlyerStudioProps> = ({
   const [freeTitle, setFreeTitle] = useState('FREE FOR ALL USERS');
   const [freePointsText, setFreePointsText] = useState(
     [
-      'Daily Verified Food Science, QA/QC & R&D Jobs',
-      'Global Fully Funded MSc / PhD Scholarships',
       '100% Free Course Study Materials (13 Tracks)',
       '2,000+ Exam Prep MCQs & Interview Q&A Bank',
-      'Live On-Screen Lab, Dairy & Production Calculations'
+      'Live On-Screen Lab, Dairy & Production Calculations',
+      'Halal E-Numbers & Regulatory Permissible Limits Finder',
+      'CV Enhancer & ATS Resume Analyzer'
     ].join('\n')
   );
 
@@ -97,7 +97,7 @@ export const AdminLaunchFlyerStudio: React.FC<AdminLaunchFlyerStudioProps> = ({
     .filter(Boolean)
     .slice(0, 5);
 
-  const defaultCaption = `🚀 ${kicker}\n${headline}\n\n${subheadline}\n\nWhat is inside Food Science Portal:\n💼 Verified QA/QC, R&D & Production Jobs\n🎓 Funded International MSc / PhD Scholarships\n🧪 16 Industrial Tools (Pearson Square, ISO 9001/FSSC/HACCP Vault, QR CAPA, OEE, Molarity, FDA/GCC Labels)\n📚 2,000+ Exam Prep MCQs, Interview Q&A & Free Study Materials\n🏅 Accredited HACCP, ISO 22000, FSSC v7 & BRCGS Certifications\n\n🆓 Free Access: Jobs, Scholarships, Study Materials, Exam Practice & On-Screen Calculations\n⭐ Paid Membership (Advanced Cloud, PDFs & Audits): Only Rs. ${monthlyFeeRs}/month (Pakistan) or $${monthlyFeeUsd}/month (International)\n\n🌐 Visit Now: ${websiteUrl}\n📲 Support & Info: ${contactLine}\n\n#FoodSciencePortal #FoodScience #QAQC #FoodSafety #HACCP #ISO22000 #FoodTechJobs #Scholarships #ExamPrep`;
+  const defaultCaption = `🚀 ${kicker}\n${headline}\n\n${subheadline}\n\nWhat is inside Food Science Portal:\n🧪 12 Industrial Tools (Pearson Square, ISO 9001/FSSC/HACCP Vault, QR CAPA, OEE, FDA/GCC Labels)\n📚 2,000+ Exam Prep MCQs, Interview Q&A & Free Study Materials\n🏅 Accredited HACCP, ISO 22000, FSSC v7 & BRCGS Certifications\n👥 Verified Food Science Specialist Community & Digital CVs\n\n🆓 Free Access: Study Materials, Exam Practice, Tools & On-Screen Calculations\n⭐ Paid Membership (Advanced Cloud, PDFs & Audits): Only Rs. ${monthlyFeeRs}/month (Pakistan) or $${monthlyFeeUsd}/month (International)\n\n🌐 Visit Now: ${websiteUrl}\n📲 Support & Info: ${contactLine}\n\n#FoodSciencePortal #FoodScience #QAQC #FoodSafety #HACCP #ISO22000 #ExamPrep`;
 
   const activeCaption = captionEdited ? customCaption : defaultCaption;
 
@@ -107,18 +107,18 @@ export const AdminLaunchFlyerStudio: React.FC<AdminLaunchFlyerStudioProps> = ({
       'Food Science Portal — One Complete Hub for Food Scientists, QA/QC & Students'
     );
     setSubheadline(
-      'Verified Industry Jobs, Funded Scholarships, 16 Industrial QA/QC Calculators, Exam Prep & Study Materials — All in One Place.'
+      '12 Industrial QA/QC Calculators, Food Standards Vault, Accredited Trainings, Exam Prep & Study Materials — All in One Place.'
     );
     setWebsiteUrl(DEFAULT_PORTAL_URL);
     setContactLine(whatsappContact);
     setFreeTitle('FREE FOR ALL USERS');
     setFreePointsText(
       [
-        'Daily Verified Food Science, QA/QC & R&D Jobs',
-        'Global Fully Funded MSc / PhD Scholarships',
         '100% Free Course Study Materials (13 Tracks)',
         '2,000+ Exam Prep MCQs & Interview Q&A Bank',
-        'Live On-Screen Lab, Dairy & Production Calculations'
+        'Live On-Screen Lab, Dairy & Production Calculations',
+        'Halal E-Numbers & Regulatory Permissible Limits Finder',
+        'CV Enhancer & ATS Resume Analyzer'
       ].join('\n')
     );
     setPaidTitle('PAID PREMIUM MEMBERSHIP (ADVANCED WORK)');
@@ -282,9 +282,9 @@ export const AdminLaunchFlyerStudio: React.FC<AdminLaunchFlyerStudioProps> = ({
       // 6 Feature Highlights Bento Grid
       const gridStartY = afterHeadY + subLines.length * 30 + 28;
       const features = [
-        { tag: 'CAREERS', title: 'Verified Food Jobs', desc: 'Daily QA/QC, R&D, Production & Food Safety vacancies' },
-        { tag: 'FUNDING', title: 'Global Scholarships', desc: 'Erasmus Mundus, DAAD, CSC & MSc/PhD grants' },
-        { tag: 'TOOLKIT', title: '16 QA/QC Calculators', desc: 'Pearson Square, ISO/FSSC Vault, QR CAPA & OEE' },
+        { tag: 'TOOLKIT', title: '12 QA/QC Calculators', desc: 'Pearson Square, ISO/FSSC Vault, QR CAPA & OEE' },
+        { tag: 'STANDARDS', title: 'Limits & E-Numbers', desc: 'PFA, PSQCA, SFDA, Codex & Halal additive checks' },
+        { tag: 'LABELING', title: 'FDA / GCC Labels', desc: 'Nutrition facts panels & clinical diet charts' },
         { tag: 'PREP BANK', title: '2,000+ Exam & Interview', desc: 'MCQ Mock Tests, Food Officer Prep & Audit Q&A' },
         { tag: 'TRAINING', title: 'Free Study Materials', desc: '13 Accredited Courses + QR-Verified Certificates' },
         { tag: 'NETWORK', title: 'Specialist Community', desc: 'Verified profiles, CVs & direct hiring connections' }
@@ -596,7 +596,7 @@ export const AdminLaunchFlyerStudio: React.FC<AdminLaunchFlyerStudioProps> = ({
               <span>Website Launch Advertisement &amp; Shareable Flyer Builder</span>
             </h2>
             <p className="text-xs text-[#4A5568] font-medium">
-              Customize, download (PNG), and share your official Food Science Portal launch flyer highlighting Jobs, Scholarships, 16 Tools, Exam Prep, Study Materials &amp; Free vs Paid Membership.
+              Customize, download (PNG), and share your official Food Science Portal launch flyer highlighting 12 Tools, Exam Prep, Study Materials, Trainings, Community &amp; Free vs Paid Membership.
             </p>
           </div>
 
@@ -715,19 +715,19 @@ export const AdminLaunchFlyerStudio: React.FC<AdminLaunchFlyerStudioProps> = ({
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {[
                   {
-                    icon: Briefcase,
-                    title: 'Verified Jobs',
-                    desc: 'QA/QC, R&D & Food Safety vacancies'
-                  },
-                  {
-                    icon: GraduationCap,
-                    title: 'Scholarships',
-                    desc: 'Erasmus, DAAD, CSC & PhD grants'
-                  },
-                  {
                     icon: Wrench,
-                    title: '16 Industry Tools',
+                    title: '12 Industry Tools',
                     desc: 'Pearson Square, ISO Vault & QR CAPA'
+                  },
+                  {
+                    icon: ShieldCheck,
+                    title: 'Limits & E-Numbers',
+                    desc: 'PFA, PSQCA, SFDA & Halal checks'
+                  },
+                  {
+                    icon: FileCheck2,
+                    title: 'CV & Labeling',
+                    desc: 'ATS Resume Builder & FDA/GCC panels'
                   },
                   {
                     icon: Award,

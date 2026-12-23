@@ -87,16 +87,16 @@ export const AdminSocialShareStudio: React.FC<AdminSocialShareStudioProps> = ({
         hashtags: '#FoodScience #QAQC #FoodSafety #HACCP #ISO22000',
         mockup: {
           headerLabel: 'Specialist QA/QC & Lab Suite',
-          statusLabel: '16 Live Tools',
+          statusLabel: '12 Live Tools',
           inputs: [
-            { label: 'Active Modules', value: '16 Engineering & Lab Tools' },
+            { label: 'Active Modules', value: '12 Engineering & Lab Tools' },
             { label: 'Compliance Scope', value: 'ISO 9001 · FSSC 22000 · HACCP' }
           ],
           outputs: [
             { label: 'Free Tier Access', value: 'Live Calculation & Preview', highlight: true },
             { label: 'Offline Mode', value: 'Factory Floor Ready' }
           ],
-          actionLabel: 'Open 16 Tools Hub'
+          actionLabel: 'Open 12 Tools Hub'
         }
       },
       {
@@ -275,93 +275,6 @@ export const AdminSocialShareStudio: React.FC<AdminSocialShareStudioProps> = ({
         }
       },
       {
-        id: 'tool-lab-formula',
-        category: 'tools',
-        badge: 'CIP & Titration Lab',
-        title: 'Lab Sanitizer PPM Dilution, Titratable Acidity & Brix:Acid Ratio',
-        subtitle:
-          'Verify CIP sanitizer concentration (Hypochlorite, QAC, PAA) and juice/dairy titration accuracy.',
-        url: `${PORTAL_BASE_URL}/?section=tools&tool=lab-formula`,
-        benefits: [
-          'Exact ml/L dosing for 50–1,000 PPM Food-Grade Sanitizer tanks',
-          'Calculates Titratable Acidity (% Citric, Lactic, Acetic, Malic acid)',
-          'Computes Brix:Acid Maturity Ratio for beverage & citrus QA release',
-          'Prevents chemical under-dosing and sanitizer residue deviations'
-        ],
-        hashtags: '#FoodLab #CIP #Titration #QualityControl #Sanitation',
-        mockup: {
-          headerLabel: 'Sanitizer PPM & Titration Suite',
-          statusLabel: 'CIP Tank Prep',
-          inputs: [
-            { label: 'Stock Hypochlorite', value: '12.5% Available Chlorine' },
-            { label: 'Target Tank', value: '500 L at 200 PPM' }
-          ],
-          outputs: [
-            { label: 'Chemical Dose Needed', value: '800 ml Stock Solution', highlight: true },
-            { label: 'Verification Check', value: '200 ± 10 ppm Test Strip' }
-          ],
-          actionLabel: 'Compute Lab Dosing'
-        }
-      },
-      {
-        id: 'tool-molarity-normality',
-        category: 'tools',
-        badge: 'Analytical Chemistry',
-        title: 'Lab Solution Molarity, Normality & C1V1=C2V2 Dilution Calculator',
-        subtitle:
-          'Prepare accurate 0.1N NaOH, HCl, H2SO4 & W/V% laboratory reagents without calculation mistakes.',
-        url: `${PORTAL_BASE_URL}/?section=tools&tool=molarity-normality`,
-        benefits: [
-          'Supports Molarity (M), Normality (N), W/V % and V/V % preparations',
-          'Built-in acid/base purity & specific gravity correction for stock bottles',
-          'C1V1 = C2V2 working solution dilution calculator for daily lab benches',
-          'Reduces standardization rework in Food Chemistry & Kjeldahl labs'
-        ],
-        hashtags: '#AnalyticalChemistry #FoodLab #Molarity #Normality #QAQC',
-        mockup: {
-          headerLabel: 'Reagent Preparation Workbench',
-          statusLabel: 'Titration Standard',
-          inputs: [
-            { label: 'Reagent', value: 'NaOH (MW 40.00 g/mol)' },
-            { label: 'Target Solution', value: '0.1 N · 1,000 ml Volumetric' }
-          ],
-          outputs: [
-            { label: 'Solid Weight Needed', value: '4.000 g Analytical Grade', highlight: true },
-            { label: 'Dilution Equation', value: 'C1V1 = C2V2 Ready' }
-          ],
-          actionLabel: 'Prepare Lab Solution'
-        }
-      },
-      {
-        id: 'tool-moisture-ash',
-        category: 'tools',
-        badge: 'Proximate Analysis',
-        title: 'Moisture, Total Ash, Dry Matter & Process Yield Calculator',
-        subtitle:
-          'Compute oven moisture %, wet/dry basis solids, total ash % and cooking/drying yield.',
-        url: `${PORTAL_BASE_URL}/?section=tools&tool=moisture-ash`,
-        benefits: [
-          'Direct crucible weight inputs (Empty + Sample + Dried/Ashed)',
-          'Auto-computes Wet-Basis Moisture %, Dry Matter % & Total Ash %',
-          'Includes mass-balance Process Yield & Shrinkage % calculator',
-          'Ideal for Bakery, Milling, Dehydration, Dairy & Meat QC Labs'
-        ],
-        hashtags: '#ProximateAnalysis #FoodChemistry #MoistureContent #FoodLab',
-        mockup: {
-          headerLabel: 'Proximate & Process Yield Lab',
-          statusLabel: 'AOAC Gravimetric',
-          inputs: [
-            { label: 'Crucible + Wet Sample', value: '25.420 g (Sample 5.00 g)' },
-            { label: 'Post-Oven Weight', value: '24.810 g' }
-          ],
-          outputs: [
-            { label: 'Moisture Content', value: '12.20% (Wet Basis)', highlight: true },
-            { label: 'Total Dry Matter', value: '87.80% Solids' }
-          ],
-          actionLabel: 'Run Proximate Calculation'
-        }
-      },
-      {
         id: 'tool-e-numbers',
         category: 'tools',
         badge: 'Halal & Codex Status',
@@ -433,7 +346,7 @@ export const AdminSocialShareStudio: React.FC<AdminSocialShareStudioProps> = ({
           'Structured model technical answers you can review or download as PDF',
           'Prepares graduates & QA officers for high-paying plant roles'
         ],
-        hashtags: '#FoodTechJobs #QAQCInterview #FoodIndustry #CareerPrep',
+        hashtags: '#FoodTechCareers #QAQCInterview #FoodIndustry #CareerPrep',
         mockup: {
           headerLabel: 'Factory Interview Q&A Bank',
           statusLabel: '2,000+ Scenarios',
@@ -518,9 +431,9 @@ export const AdminSocialShareStudio: React.FC<AdminSocialShareStudioProps> = ({
           'Pre-tuned templates for QA/QC, R&D, Production, HACCP & HSE roles',
           'Generates crisp HR email subject line + concise cover letter body',
           'Highlights your ISO 22000, HACCP & laboratory testing skills cleanly',
-          '1-click copy or direct email launch for faster job applications'
+          '1-click copy or direct email launch for faster applications'
         ],
-        hashtags: '#FoodTechCareers #CoverLetter #QAQCJobs #JobSearch',
+        hashtags: '#FoodTechCareers #CoverLetter #QAQCCareers #ResumeBuilder',
         mockup: {
           headerLabel: 'HR Cover Letter Composer',
           statusLabel: 'ATS Ready Copy',
@@ -544,10 +457,10 @@ export const AdminSocialShareStudio: React.FC<AdminSocialShareStudioProps> = ({
         badge: 'Main Portal Home',
         title: 'Food Science Portal — Complete Global Hub',
         subtitle:
-          '16 QA/QC Calculators, 13 Accredited Certifications, Verified Jobs, Scholarships & Specialist Community.',
+          '12 QA/QC Calculators, 13 Accredited Certifications, Exam Prep & Verified Specialist Community.',
         url: `${PORTAL_BASE_URL}/`,
         benefits: [
-          'All Food Science tools, trainings, jobs & scholarships in one portal',
+          'All Food Science tools, trainings & community in one portal',
           'Geo-aware membership: Rs. 100/mo (Pakistan) or $1/mo (International)',
           'Offline-ready Factory Floor mode & official QR-verified certificates',
           'Built for Food Technologists, QA Managers, Auditors & Students'
@@ -557,72 +470,14 @@ export const AdminSocialShareStudio: React.FC<AdminSocialShareStudioProps> = ({
           headerLabel: 'Food Science Portal Hub',
           statusLabel: 'Live Platform',
           inputs: [
-            { label: 'Engineering Tools', value: '16 Live Calculators & Vaults' },
-            { label: 'Verified Opportunities', value: `${jobsCount} Jobs · ${scholarshipsCount} Grants` }
+            { label: 'Engineering Tools', value: '12 Live Calculators & Vaults' },
+            { label: 'Certifications', value: `${trainingsCount} Accredited Tracks` }
           ],
           outputs: [
             { label: 'Academy Tracks', value: `${trainingsCount} Accredited Courses`, highlight: true },
             { label: 'Specialist Directory', value: `${communityCount} Verified Profiles` }
           ],
           actionLabel: 'Explore Food Science Portal'
-        }
-      },
-      {
-        id: 'page-jobs',
-        category: 'pages',
-        badge: `${jobsCount} Active Jobs`,
-        title: 'Food Science, QA/QC, Production & Nutritionist Jobs Portal',
-        subtitle:
-          'Daily verified vacancies across Dairy, Beverages, FMCG, Poultry, Labs & Gulf Food Plants.',
-        url: `${PORTAL_BASE_URL}/?section=jobs`,
-        benefits: [
-          'Curated QA/QC, R&D, Production, Food Safety & Nutritionist vacancies',
-          'Direct WhatsApp, Email & HR application links with deadline counters',
-          'Filter instantly by role tag, city/country & hiring status',
-          'Includes 1-click Cover Letter Generator & application tracking'
-        ],
-        hashtags: '#FoodScienceJobs #QAQCJobs #FoodTechnologist #FMCGCareers',
-        mockup: {
-          headerLabel: 'Verified Industry Jobs Board',
-          statusLabel: `${jobsCount} Live Vacancies`,
-          inputs: [
-            { label: 'Key Disciplines', value: 'QA/QC · R&D · HACCP · Production' },
-            { label: 'Regions Covered', value: 'Pakistan · UAE · KSA · UK · EU' }
-          ],
-          outputs: [
-            { label: 'Direct HR Apply', value: 'Email / WhatsApp Links Included', highlight: true },
-            { label: 'Updated Daily', value: 'Live Admin Verification' }
-          ],
-          actionLabel: 'Browse Open Vacancies'
-        }
-      },
-      {
-        id: 'page-scholarships',
-        category: 'pages',
-        badge: `${scholarshipsCount} Funded Grants`,
-        title: 'Fully Funded Food Science, Agriculture & Nutrition Scholarships',
-        subtitle:
-          'Erasmus Mundus, DAAD, CSC, Fulbright, Commonwealth & Global MSc/PhD Fellowships.',
-        url: `${PORTAL_BASE_URL}/?section=scholarships`,
-        benefits: [
-          'Fully funded MSc, PhD & Postdoc programs in Food Science & Nutrition',
-          'Organized by Fellowships, International & Research Grants',
-          'Tracks application deadlines, eligibility & official university links',
-          'Save target scholarships & generate academic research citations'
-        ],
-        hashtags: '#FoodScienceScholarships #ErasmusMundus #PhDGrants #MScFunding',
-        mockup: {
-          headerLabel: 'Global Scholarships Directory',
-          statusLabel: `${scholarshipsCount} Active Grants`,
-          inputs: [
-            { label: 'Funding Types', value: 'Full Tuition + Monthly Stipend' },
-            { label: 'Programs', value: 'Erasmus · DAAD · CSC · Fulbright' }
-          ],
-          outputs: [
-            { label: 'Deadline Alerts', value: 'Countdown Days Remaining', highlight: true },
-            { label: 'Direct Portal Links', value: 'Verified University Calls' }
-          ],
-          actionLabel: 'View Funded Scholarships'
         }
       },
       {
@@ -745,13 +600,13 @@ export const AdminSocialShareStudio: React.FC<AdminSocialShareStudioProps> = ({
         id: 'page-search',
         category: 'pages',
         badge: 'Global Search',
-        title: 'Universal Search — Tools, Jobs, Courses & Specialists',
+        title: 'Universal Search — Tools, Courses & Specialists',
         subtitle:
-          'Search across every calculator, job post, funded scholarship, course & community member.',
+          'Search across every calculator, training course & verified community specialist.',
         url: `${PORTAL_BASE_URL}/?section=search`,
         benefits: [
-          'Unified instant search across all 5 core modules of Food Science Portal',
-          'Jump directly from keyword to calculator, vacancy or course exam',
+          'Unified instant search across core modules of Food Science Portal',
+          'Jump directly from keyword to calculator, course exam, or specialist profile',
           'Zero page reloads — instant live client filtering'
         ],
         hashtags: '#FoodScience #FoodSafety #QAQC #SearchPortal',
@@ -760,7 +615,7 @@ export const AdminSocialShareStudio: React.FC<AdminSocialShareStudioProps> = ({
           statusLabel: 'All Sections Indexed',
           inputs: [
             { label: 'Query Example', value: '"HACCP" or "Dairy QA"' },
-            { label: 'Indexes', value: 'Tools · Jobs · Grants · Courses' }
+            { label: 'Indexes', value: 'Tools · Courses · Specialists' }
           ],
           outputs: [
             { label: 'Instant Results', value: 'Categorized Deep Links', highlight: true },
@@ -1234,7 +1089,7 @@ export const AdminSocialShareStudio: React.FC<AdminSocialShareStudioProps> = ({
               [
                 {
                   id: 'tools',
-                  label: '16 Tools & Hub',
+                  label: '12 Tools & Hub',
                   icon: Wrench
                 },
                 {

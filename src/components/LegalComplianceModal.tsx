@@ -257,7 +257,7 @@ export const LegalComplianceModal: React.FC<LegalComplianceModalProps> = ({
                   Terms &amp; Conditions of Use (Google Play App Publishing Standard)
                 </div>
                 <div className="text-[11px] text-slate-600 font-semibold">
-                  Governing use of Food Science Portal Jobs, Scholarships, International Trainings &amp; Community Directory
+                  Governing use of Food Science Portal Tools, International Trainings &amp; Community Directory
                 </div>
               </div>
 
@@ -272,19 +272,10 @@ export const LegalComplianceModal: React.FC<LegalComplianceModalProps> = ({
 
               <section className="space-y-1">
                 <h3 className="font-extrabold text-[#1A2138] text-[13px]">
-                  2. External Job &amp; Scholarship Verification Disclaimer
+                  2. Membership &amp; Certificate Verification Rules
                 </h3>
                 <p>
-                  Food Science Portal curates food industry job openings, fellowships, and international scholarships from reputable organizations. Applicants must independently verify employer details and scholarship terms before applying. Food Science Portal never charges candidates recruitment or job-application fees.
-                </p>
-              </section>
-
-              <section className="space-y-1">
-                <h3 className="font-extrabold text-[#1A2138] text-[13px]">
-                  3. Membership &amp; Certificate Verification Rules
-                </h3>
-                <p>
-                  Browsing Jobs, Scholarships, studying Training Modules, taking 40-MCQ Exams, and using Specialist Tools are available to members. Upgrading to <strong>Paid Premium Membership</strong> ({localizedPlan.monthlyFormatted} / Month or {localizedPlan.yearlyFormatted} / Year with {geo.isPakistan ? yearlyDiscountPct : localizedPlan.discountPct}% discount) unlocks full Community Directory access and active Online Certificate Verification visibility.
+                  Studying Training Modules, taking 40-MCQ Exams, and using Specialist Tools are available to members. Upgrading to <strong>Paid Premium Membership</strong> ({localizedPlan.monthlyFormatted} / Month or {localizedPlan.yearlyFormatted} / Year with {geo.isPakistan ? yearlyDiscountPct : localizedPlan.discountPct}% discount) unlocks full Community Directory access and active Online Certificate Verification visibility.
                 </p>
               </section>
             </div>

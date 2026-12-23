@@ -350,7 +350,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             />
           </div>
           <p className="text-[11.5px] sm:text-xs font-semibold text-sky-100/95 max-w-[330px] leading-relaxed">
-            The only platform for Food Science related Jobs, Scholarships, Tools, Communities, Trainings
+            The only platform for Food Science Tools, Communities, Trainings &amp; Certificates
           </p>
         </div>
 

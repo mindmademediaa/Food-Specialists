@@ -1813,15 +1813,15 @@ export const EditProfileView: React.FC<EditProfileViewProps> = ({
                   <li className="flex items-start gap-1.5">
                     <Check className="w-3.5 h-3.5 text-[#1673B8] shrink-0 mt-0.5 stroke-[2.5]" />
                     <span>
-                      Browse &amp; apply to all verified <strong>Jobs</strong>{' '}
-                      (QA, R&amp;D, Production)
+                      Use all <strong>12 Industrial Tools</strong> &amp;{' '}
+                      <strong>Calculators</strong> on-screen
                     </span>
                   </li>
                   <li className="flex items-start gap-1.5">
                     <Check className="w-3.5 h-3.5 text-[#1673B8] shrink-0 mt-0.5 stroke-[2.5]" />
                     <span>
-                      Explore &amp; apply for global{' '}
-                      <strong>Scholarships &amp; Grants</strong>
+                      Practice <strong>2,000+ Exam MCQs</strong> &amp;{' '}
+                      <strong>Interview Q&amp;A</strong>
                     </span>
                   </li>
                   <li className="flex items-start gap-1.5">

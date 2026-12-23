@@ -19,33 +19,15 @@ const TOOL_SEO_METADATA: Record<
 > = {
   hub: {
     title:
-      'Food Science & QA/QC Calculators Hub — Pearson Square, Brix, Molarity, OEE & ANOVA | Food Science Portal',
+      'Food Science & QA/QC Calculators Hub — Pearson Square, OEE, Permissible Limits & ANOVA | Food Science Portal',
     description:
-      'Access 11+ industrial Food Science & QA/QC Calculators: Pearson Square Batch Standardization, Sanitizer PPM Dilution, Titratable Acidity, Molarity, Moisture/Ash Yield, Production OEE, Thesis Converter, ANOVA & Halal E-Numbers.'
-  },
-  'lab-formula': {
-    title:
-      'Lab Sanitizer PPM Dilution, Titratable Acidity & Brix:Acid Ratio Calculator | Food Science Portal',
-    description:
-      'Calculate sanitizer PPM dilution batches (Sodium Hypochlorite, QAC, PAA) and Titratable Acidity / Brix:Acid Ratio for juices, dairy, and food laboratories.'
+      'Access 12 industrial Food Science & QA/QC tools: Pearson Square Batch Standardization, Production OEE, Food Permissible Limits, ISO/HACCP Vault, QR CAPA, Nutrition Labels, ANOVA & Halal E-Numbers.'
   },
   'pearson-square': {
     title:
       'Pearson Square & Multi-Industry Batch Standardization Calculator (Dairy Fat/SNF, Brix, pH) | Food Science Portal',
     description:
       'Standardize Dairy Milk Fat & SNF, Juice & Beverage Brix/Acidity/pH, Bakery, Ketchup, and Mayonnaise batches using the industrial Pearson Square Calculator.'
-  },
-  'molarity-normality': {
-    title:
-      'Lab Solution Molarity, Normality & Acid/Base Dilution Calculator | Food Science Portal',
-    description:
-      'Prepare accurate laboratory reagent solutions with Molarity (M), Normality (N), W/V %, and C1V1=C2V2 stock dilution calculations for food analysis.'
-  },
-  'moisture-ash': {
-    title:
-      'Moisture, Total Ash, Dry Matter & Process Yield Calculator | Food Science Portal',
-    description:
-      'Calculate wet-basis and dry-basis moisture content, total ash percentage, dry matter, and industrial food processing yield.'
   },
   'production-floor': {
     title:
@@ -123,7 +105,7 @@ const ROUTE_SEO_METADATA: Record<
     title:
       'Food Science Portal — QA/QC Calculators, HACCP & ISO Trainings, Specialist Community & Certificates',
     description:
-      'Food Science Portal — Free Food Safety & QA/QC Calculators (Pearson Square, Brix Acid Ratio, Molarity, OEE Yield, ANOVA), 13 Accredited HACCP/ISO/BRCGS Certifications & Specialist Community.'
+      'Food Science Portal — Free Food Safety & QA/QC Calculators (Pearson Square, OEE Yield, ANOVA, Permissible Limits, E-Numbers), 13 Accredited HACCP/ISO/BRCGS Certifications & Specialist Community.'
   },
   trainings: {
     title:
@@ -288,7 +270,7 @@ interface SEODirectoryFooterProps {
   onOpenTool: (tool: ActiveToolSection) => void;
   onOpenCourse: (courseId: string) => void;
   onNavigateSection: (
-    section: 'jobs' | 'scholarships' | 'tools' | 'trainings' | 'communities'
+    section: 'tools' | 'trainings' | 'communities'
   ) => void;
 }
 
@@ -303,24 +285,12 @@ export const SEODirectoryFooter: React.FC<SEODirectoryFooterProps> = ({
       label: 'Pearson Square & Multi-Industry Batch Standardizer (Dairy, Juice, Bakery, Sauces)'
     },
     {
-      id: 'lab-formula',
-      label: 'Sanitizer PPM Dilution, Titratable Acidity & Brix:Acid Ratio Calculator'
-    },
-    {
       id: 'production-floor',
       label: 'Production Yield & Efficiency Tool'
     },
     {
       id: 'citation-generator',
       label: 'Research Paper, Thesis-to-Journal Converter, One-Way ANOVA & Citation Suite'
-    },
-    {
-      id: 'molarity-normality',
-      label: 'Lab Solution Molarity (M), Normality (N) & Stock Dilution Calculator'
-    },
-    {
-      id: 'moisture-ash',
-      label: 'Moisture %, Total Ash %, Dry Matter & Process Yield Calculator'
     },
     {
       id: 'e-numbers',

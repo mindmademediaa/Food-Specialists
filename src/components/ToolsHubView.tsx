@@ -77,24 +77,9 @@ const NutritionSuiteTool = lazyWithRetry(() =>
 const ExamSuiteTool = lazyWithRetry(() =>
   import('./ExamSuiteTool').then((m) => ({ default: m.ExamSuiteTool }))
 );
-const LabFormulaCalculatorTool = lazyWithRetry(() =>
-  import('./SpecialistExtraTools').then((m) => ({
-    default: m.LabFormulaCalculatorTool
-  }))
-);
 const PearsonSquareBatchTool = lazyWithRetry(() =>
   import('./SpecialistExtraTools').then((m) => ({
     default: m.PearsonSquareBatchTool
-  }))
-);
-const LabSolutionMolarityTool = lazyWithRetry(() =>
-  import('./SpecialistExtraTools').then((m) => ({
-    default: m.LabSolutionMolarityTool
-  }))
-);
-const MoistureAshYieldTool = lazyWithRetry(() =>
-  import('./SpecialistExtraTools').then((m) => ({
-    default: m.MoistureAshYieldTool
   }))
 );
 const ProductionFloorWorkersTool = lazyWithRetry(() =>
@@ -152,10 +137,7 @@ export type ActiveToolSection =
   | 'nutrition'
   | 'exam'
   | 'interview'
-  | 'lab-formula'
   | 'pearson-square'
-  | 'molarity-normality'
-  | 'moisture-ash'
   | 'production-floor'
   | 'e-numbers'
   | 'job-cover-letter'
@@ -267,17 +249,10 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
     };
   }, [user.toolsData]);
 
-  // All 15 specialist tools open 100% free on-screen; Pro membership only gates Cloud Save & Official PDF Export
+  // All 12 specialist tools open 100% free on-screen; Pro membership only gates Cloud Save & Official PDF Export
   const [activeSection, setActiveSection] = useState<ActiveToolSection>(() =>
     initialSection || 'hub'
   );
-  const [toolCategoryFilter, setToolCategoryFilter] = useState<
-    | 'all'
-    | 'lab-production'
-    | 'quality-audit'
-    | 'nutrition-labeling'
-    | 'career-research'
-  >('all');
   const [showPaywallPrompt, setShowPaywallPrompt] = useState<boolean>(false);
   const [paywallFeatureTitle, setPaywallFeatureTitle] = useState<string>(
     'Premium Specialist Tool'
@@ -456,10 +431,7 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
       'nutrition',
       'exam',
       'interview',
-      'lab-formula',
       'pearson-square',
-      'molarity-normality',
-      'moisture-ash',
       'production-floor',
       'e-numbers',
       'job-cover-letter',
@@ -1102,7 +1074,7 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
                 Specialist Lab, Industrial &amp; Research Tools
               </h1>
               <p className="text-[11.5px] text-[#5A6C84] font-medium mt-0.5">
-                <strong className="text-emerald-700">100% Free On-Screen Use:</strong> All 15 calculators, authority lookups &amp; study banks open without login ·{' '}
+                <strong className="text-emerald-700">100% Free On-Screen Use:</strong> All 12 calculators, authority lookups &amp; study banks open without login ·{' '}
                 <strong className="text-[#1673B8]">Paid Pro Export:</strong> Cloud Save, Branded Audit PDFs &amp; Packaging Labels
               </p>
             </div>
@@ -1136,67 +1108,15 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
             </div>
           </div>
 
-          {/* 4 CATEGORY FILTER TABS + ALL TOOLS */}
-          <div className="flex flex-wrap items-center gap-1.5 pb-1">
-            {[
-              { id: 'all' as const, label: 'All Tools (15)' },
-              { id: 'lab-production' as const, label: '1. Lab & Production (5)' },
-              { id: 'quality-audit' as const, label: '2. Quality & Audit (4)' },
-              { id: 'nutrition-labeling' as const, label: '3. Nutrition & Labeling (2)' },
-              { id: 'career-research' as const, label: '4. Exam, Career & Research (4)' }
-            ].map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setToolCategoryFilter(cat.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-all cursor-pointer whitespace-nowrap ${
-                  toolCategoryFilter === cat.id
-                    ? 'bg-[#1673B8] text-white border-[#1673B8] shadow-2xs'
-                    : 'bg-[#F0F6FC] text-[#1A2138] border-[#D2DEEA] hover:border-[#1673B8]'
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
-          </div>
-
           {/* SCANNABLE TOOL CARDS GRID (Icon + Title + 1 Short Line + Tier Indicator + Open) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {[
               {
                 id: 'pearson-square' as ActiveToolSection,
-                category: 'lab-production' as const,
                 title: 'Pearson Square Calculator',
                 subtitle: 'Standardize milk fat, SNF & batch blending ratios.',
                 tier: '100% FREE' as const,
                 icon: Scale,
-                darkIcon: true
-              },
-              {
-                id: 'lab-formula' as ActiveToolSection,
-                category: 'lab-production' as const,
-                title: 'Lab & Formula Calculator',
-                subtitle: 'Acidity, Brix-acid ratio, Kjeldahl protein & salt %.',
-                tier: '100% FREE' as const,
-                icon: Calculator,
-                darkIcon: false
-              },
-              {
-                id: 'molarity-normality' as ActiveToolSection,
-                category: 'lab-production' as const,
-                title: 'Lab Solution & Molarity / Normality',
-                subtitle: 'Prepare molar, normal, ppm & C1V1=C2V2 dilutions.',
-                tier: '100% FREE' as const,
-                icon: FlaskConical,
-                darkIcon: false
-              },
-              {
-                id: 'moisture-ash' as ActiveToolSection,
-                category: 'lab-production' as const,
-                title: 'Moisture, Ash & Yield % Calculator',
-                subtitle: 'Wet/dry basis moisture, total ash & dry matter %.',
-                tier: '100% FREE' as const,
-                icon: Beaker,
                 darkIcon: true
               },
               {
@@ -1298,13 +1218,7 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
                 icon: FileText,
                 darkIcon: false
               }
-            ]
-              .filter(
-                (item) =>
-                  toolCategoryFilter === 'all' ||
-                  item.category === toolCategoryFilter
-              )
-              .map((item) => {
+            ].map((item) => {
                 const IconComp = item.icon;
                 const isPureFree = item.tier === '100% FREE';
                 return (
@@ -1400,52 +1314,10 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
       )}
 
       {/* =====================================================================
-          VIEW 3: LAB & FORMULA CALCULATOR
-         ===================================================================== */}
-      {activeSection === 'lab-formula' && (
-        <LabFormulaCalculatorTool
-          user={user}
-          isUserPaid={isUserPaid}
-          hasExpiredPremium={hasExpiredPremium}
-          toolsData={toolsData}
-          onSaveToolsData={onSaveToolsData}
-          onOpenPremiumModal={onOpenPremiumModal}
-        />
-      )}
-
-      {/* =====================================================================
           VIEW 4: PEARSON SQUARE & BATCH STANDARDIZATION CALCULATOR
          ===================================================================== */}
       {activeSection === 'pearson-square' && (
         <PearsonSquareBatchTool
-          user={user}
-          isUserPaid={isUserPaid}
-          hasExpiredPremium={hasExpiredPremium}
-          toolsData={toolsData}
-          onSaveToolsData={onSaveToolsData}
-          onOpenPremiumModal={onOpenPremiumModal}
-        />
-      )}
-
-      {/* =====================================================================
-          VIEW 5: LAB SOLUTION & MOLARITY / NORMALITY CALCULATOR
-         ===================================================================== */}
-      {activeSection === 'molarity-normality' && (
-        <LabSolutionMolarityTool
-          user={user}
-          isUserPaid={isUserPaid}
-          hasExpiredPremium={hasExpiredPremium}
-          toolsData={toolsData}
-          onSaveToolsData={onSaveToolsData}
-          onOpenPremiumModal={onOpenPremiumModal}
-        />
-      )}
-
-      {/* =====================================================================
-          VIEW 6: MOISTURE, ASH & YIELD % CALCULATOR
-         ===================================================================== */}
-      {activeSection === 'moisture-ash' && (
-        <MoistureAshYieldTool
           user={user}
           isUserPaid={isUserPaid}
           hasExpiredPremium={hasExpiredPremium}

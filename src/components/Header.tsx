@@ -39,8 +39,6 @@ import {
 
 export type WebsiteNavSection =
   | 'home'
-  | 'jobs'
-  | 'scholarships'
   | 'tools'
   | 'communities'
   | 'trainings'

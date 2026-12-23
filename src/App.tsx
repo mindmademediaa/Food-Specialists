@@ -60,7 +60,8 @@ import {
   Users,
   MoreVertical,
   PlusSquare,
-  Share
+  Share,
+  User as UserIcon
 } from 'lucide-react';
 import {
   collection,
@@ -673,8 +674,13 @@ export default function App() {
         return { name: 'trainings', initialSubTab };
       }
       const section = (params.get('section') || '').toLowerCase();
-      const toolParam = params.get('tool') as ActiveToolSection | null;
-      if (section === 'tools' || toolParam) {
+      const rawToolParam = params.get('tool');
+      const removedTools = ['lab-formula', 'molarity-normality', 'moisture-ash'];
+      const toolParam =
+        rawToolParam && !removedTools.includes(rawToolParam)
+          ? (rawToolParam as ActiveToolSection)
+          : null;
+      if (section === 'tools' || rawToolParam) {
         return { name: 'tools', initialSection: toolParam || 'hub' };
       }
       if (section === 'communities') return { name: 'communities' };
@@ -777,9 +783,12 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const urlTool = params.get('tool');
-      if (urlTool) return urlTool;
+      const removedTools = ['lab-formula', 'molarity-normality', 'moisture-ash'];
+      if (urlTool && !removedTools.includes(urlTool)) return urlTool;
       const saved = loadSavedNavSnapshot();
-      if (saved?.activeToolSection) return saved.activeToolSection;
+      if (saved?.activeToolSection && !removedTools.includes(saved.activeToolSection)) {
+        return saved.activeToolSection;
+      }
     }
     return 'hub';
   });
@@ -1004,7 +1013,7 @@ export default function App() {
   // State for /search
   const [globalSearchQuery, setGlobalSearchQuery] = useState<string>('');
   const [searchTab, setSearchTab] = useState<
-    'All' | 'Tools' | 'Jobs' | 'Scholarships' | 'Trainings' | 'Members'
+    'All' | 'Tools' | 'Trainings' | 'Members'
   >('All');
 
   // State for /communities (Directory & Discussions)
@@ -2399,10 +2408,9 @@ export default function App() {
         return 'home';
       case 'jobs':
       case 'job-detail':
-        return 'jobs';
       case 'scholarships':
       case 'scholarship-detail':
-        return 'scholarships';
+        return 'home';
       case 'tools':
       case 'complaint-form':
         return 'tools';
@@ -2438,8 +2446,6 @@ export default function App() {
   const handleNavigateWebsiteSection = (section: WebsiteNavSection) => {
     setPortalScrollTop(0, false);
     if (section === 'home') setRoute({ name: 'home' });
-    if (section === 'jobs') navigateToJobs('All');
-    if (section === 'scholarships') navigateToScholarships('All');
     if (section === 'tools') {
       setActiveToolSection('hub');
       setToolsResetKey((k) => k + 1);
@@ -2869,32 +2875,11 @@ export default function App() {
           'Calculate BMI, BMR, TDEE, macronutrient targets, daily meal plans, and export clinical nutrition PDFs.'
       },
       {
-        id: 'lab-formula' as const,
-        title: 'Food Lab Formula & Titration Calculator',
-        category: 'Laboratory Calculators',
-        description:
-          'Compute acidity, Brix-to-acid ratio, protein Kjeldahl factor, salt %, and standard lab formulations.'
-      },
-      {
         id: 'pearson-square' as const,
         title: 'Pearson Square Batch & Milk Standardization Tool',
         category: 'Dairy & Batch Blending',
         description:
           'Standardize milk fat/SNF, juice Brix, and two-ingredient batch blending ratios accurately.'
-      },
-      {
-        id: 'molarity-normality' as const,
-        title: 'Lab Solution Molarity, Normality & Dilution Calculator',
-        category: 'Chemical Solutions',
-        description:
-          'Prepare exact molar, normal, and ppm reagent solutions and C1V1 = C2V2 dilutions for food analysis.'
-      },
-      {
-        id: 'moisture-ash' as const,
-        title: 'Moisture, Ash, Dry Matter & Process Yield Calculator',
-        category: 'Proximate Analysis',
-        description:
-          'Calculate wet/dry basis moisture %, total ash %, fat extraction, and production line yield.'
       },
       {
         id: 'production-floor' as const,
@@ -5599,11 +5584,6 @@ export default function App() {
           onQuickPasteScholarship={handleQuickPasteScholarship}
           onUpdateScholarship={handleUpdateScholarship}
           onDeleteScholarship={handleDeleteScholarship}
-          onOpenShareFlyerModal={(sec) => {
-            setShareTargetInitialSection(sec);
-            setShareTargetDraft(null);
-            setShowShareTargetModal(true);
-          }}
           onSaveTraining={handleSaveTraining}
           onDeleteTraining={handleDeleteTraining}
           certificates={certificates}
@@ -5630,30 +5610,6 @@ export default function App() {
           onReplySupportTicket={handleReplySupportTicket}
           onDeleteSupportTicket={handleDeleteSupportTicket}
         />
-        {showShareTargetModal && (
-          <ShareTargetModal
-            isOpen={showShareTargetModal}
-            initialDraft={shareTargetDraft}
-            initialSection={shareTargetInitialSection}
-            storageConfig={storageConfig}
-            isSignedIn={Boolean(authUser)}
-            isUserAdmin={Boolean(isUserAdmin)}
-            onClose={() => {
-              setShowShareTargetModal(false);
-              setShareTargetDraft(null);
-            }}
-            onOpenAuthModal={() => setShowGuestAuthModal(true)}
-            onPublish={handlePublishFlyerOpportunity}
-            onNavigateToPublished={(id, sec) => {
-              setAdminPreviewUserMode(true);
-              setRoute(
-                sec === 'scholarship'
-                  ? { name: 'scholarship-detail', scholarshipId: id }
-                  : { name: 'job-detail', jobId: id }
-              );
-            }}
-          />
-        )}
       </Suspense>
       </SectionErrorBoundary>
     );
@@ -5734,13 +5690,11 @@ export default function App() {
             setSearchTab('All');
             setRoute({ name: 'search' });
           }}
-          onBellClick={() => navigateToJobs('All')}
-          jobNotifications={activeJobs}
+          onBellClick={() => setRoute({ name: 'trainings' })}
+          jobNotifications={[]}
           readJobIds={readJobNotificationIds}
-          onSelectJobNotification={(jobId) => {
-            handleMarkJobNotificationRead(jobId);
-            setRoute({ name: 'job-detail', jobId });
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+          onSelectJobNotification={() => {
+            setRoute({ name: 'home' });
           }}
           onMarkAllNotificationsRead={handleMarkAllJobNotificationsRead}
           onProfileClick={() => setRoute({ name: 'profile' })}
@@ -5793,10 +5747,6 @@ export default function App() {
             const cleanTarget = target.trim().toLowerCase();
             if (cleanTarget.includes('trainings') || cleanTarget.includes('course=')) {
               setRoute({ name: 'trainings' });
-            } else if (cleanTarget.includes('jobs')) {
-              navigateToJobs('All');
-            } else if (cleanTarget.includes('scholarships')) {
-              navigateToScholarships('All');
             } else if (cleanTarget.includes('tools')) {
               setActiveToolSection('hub');
               setRoute({ name: 'tools', initialSection: 'hub' });
@@ -5968,8 +5918,153 @@ export default function App() {
           {/* ==================== 1. HOME SCREEN (/) — FULL-FLEDGED WEBSITE + MOBILE APP DASHBOARD ==================== */}
           {route.name === 'home' && (
             <div className="space-y-4 sm:space-y-6">
-              {/* SECTION A: EXECUTIVE HERO & COMMAND BANNER */}
-              <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#0C182D] via-[#123159] to-[#1673B8] text-white p-4 sm:p-6 lg:p-8 shadow-md border border-[#1673B8]/40 relative overflow-hidden">
+              {/* APPROVED MOBILE BLOCK-BUTTON HOME SCREEN (Visible on Mobile < md) */}
+              <div className="md:hidden space-y-4 pt-1">
+                <div className="space-y-2.5">
+                  <h1 className="text-xl font-extrabold text-[#1A2138] leading-snug">
+                    {storageConfig.frontPageConfig?.heroCustomGreeting?.trim()
+                      ? `${storageConfig.frontPageConfig.heroCustomGreeting.trim()}, ${firstName}`
+                      : `Welcome to Food Science Portal`}
+                  </h1>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchTab('All');
+                      setRoute({ name: 'search' });
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="w-full h-11 px-3.5 rounded-2xl bg-white border border-[#D2DEEA] flex items-center gap-2.5 text-left text-xs text-[#5A6C84] font-medium cursor-pointer shadow-2xs"
+                  >
+                    <Search className="w-4 h-4 text-[#1673B8] shrink-0" />
+                    <span>Search tools, courses or specialists...</span>
+                  </button>
+                </div>
+
+                {/* 4 MAIN MODULE BLOCK BUTTONS (2x2 GRID) */}
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveToolSection('hub');
+                      setToolsResetKey((k) => k + 1);
+                      setRoute({ name: 'tools', initialSection: 'hub' });
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="bg-[#1673B8] text-white rounded-[22px] p-4 min-h-[152px] flex flex-col justify-between text-left shadow-md active:scale-[0.98] transition-transform cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center">
+                        <Wrench className="w-6 h-6 text-white" />
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-white/75 mt-1" />
+                    </div>
+                    <div className="space-y-0.5 pt-3">
+                      <div className="text-base font-extrabold leading-tight">Tools</div>
+                      <div className="text-[11px] text-white/85 font-medium leading-snug">
+                        Calculators, Limits &amp; Vault
+                      </div>
+                      <div className="text-[10.5px] font-bold text-white/75 pt-1">
+                        12 Tools
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRoute({ name: 'communities' });
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="bg-[#1A2138] text-white rounded-[22px] p-4 min-h-[152px] flex flex-col justify-between text-left shadow-md active:scale-[0.98] transition-transform cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center">
+                        <Users className="w-6 h-6 text-white" />
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-white/75 mt-1" />
+                    </div>
+                    <div className="space-y-0.5 pt-3">
+                      <div className="text-base font-extrabold leading-tight">Communities</div>
+                      <div className="text-[11px] text-white/85 font-medium leading-snug">
+                        Verified Food Specialists
+                      </div>
+                      <div className="text-[10.5px] font-bold text-white/75 pt-1">
+                        {paidCommunityMembers.length} Members
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTrainingsSubTab('catalog');
+                      setTrainingsNavKey((k) => k + 1);
+                      setRoute({
+                        name: 'trainings',
+                        initialSubTab: 'catalog',
+                        navKey: trainingsNavKey + 1
+                      });
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="bg-[#0F766E] text-white rounded-[22px] p-4 min-h-[152px] flex flex-col justify-between text-left shadow-md active:scale-[0.98] transition-transform cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center">
+                        <BookOpen className="w-6 h-6 text-white" />
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-white/75 mt-1" />
+                    </div>
+                    <div className="space-y-0.5 pt-3">
+                      <div className="text-base font-extrabold leading-tight">Trainings</div>
+                      <div className="text-[11px] text-white/85 font-medium leading-snug">
+                        Courses &amp; Certificates
+                      </div>
+                      <div className="text-[10.5px] font-bold text-white/75 pt-1">
+                        {mergedLiveCourses.length} Courses
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRoute({ name: 'profile' });
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="bg-[#334155] text-white rounded-[22px] p-4 min-h-[152px] flex flex-col justify-between text-left shadow-md active:scale-[0.98] transition-transform cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center">
+                        <UserIcon className="w-6 h-6 text-white" />
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-white/75 mt-1" />
+                    </div>
+                    <div className="space-y-0.5 pt-3">
+                      <div className="text-base font-extrabold leading-tight">Profile</div>
+                      <div className="text-[11px] text-white/85 font-medium leading-snug">
+                        Account, CV &amp; Saved Logs
+                      </div>
+                      <div className="text-[10.5px] font-bold text-white/75 pt-1 truncate">
+                        {myProfile.name ? myProfile.name.split(' ')[0] : 'My Account'}
+                      </div>
+                    </div>
+                  </button>
+                </div>
+
+                {!isStandaloneApp && (
+                  <button
+                    type="button"
+                    onClick={handleTriggerNativeAppInstall}
+                    className="w-full py-2.5 px-4 rounded-2xl bg-white border border-[#D2DEEA] text-[#1A2138] font-extrabold text-xs shadow-2xs inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Smartphone className="w-4 h-4 text-[#1673B8] shrink-0" />
+                    <span>Install Mobile App</span>
+                  </button>
+                )}
+              </div>
+
+              {/* SECTION A: DESKTOP EXECUTIVE HERO & COMMAND BANNER */}
+              <div className="hidden md:block rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#0C182D] via-[#123159] to-[#1673B8] text-white p-4 sm:p-6 lg:p-8 shadow-md border border-[#1673B8]/40 relative overflow-hidden">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
                   {/* Left 7 Columns: Greeting, Value Prop, Website Search Bar & Quick Filter Tags */}
                   <div className="lg:col-span-7 space-y-3.5">
@@ -6084,7 +6179,7 @@ export default function App() {
                         <Wrench className="w-4 h-4" />
                       </div>
                       <p className="text-2xl font-black text-white tabular-nums pt-1">
-                        16+
+                        12
                       </p>
                       <p className="text-xs font-extrabold text-sky-100">
                         Tools &amp; Lab Calculators
@@ -6174,15 +6269,15 @@ export default function App() {
                 </div>
               )}
 
-              {/* SECTION C: SPECIALIST TOOLS SUITE (4 INTERACTIVE CARDS ON DESKTOP, 2x2 ON MOBILE) */}
-              <div className="space-y-2.5">
+              {/* SECTION C: SPECIALIST TOOLS SUITE (HIDDEN ON MOBILE — SHOWN VIA BLOCK BUTTONS) */}
+              <div className="hidden md:block space-y-2.5">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 px-0.5">
                   <div>
                     <h2 className="text-sm sm:text-base font-extrabold text-[#1A2138] tracking-tight">
                       Food Science Tools &amp; Lab Calculators
                     </h2>
                     <p className="text-[11.5px] text-[#5A6C84] font-medium">
-                      <span className="text-emerald-700 font-extrabold">100% Free On-Screen Use</span> across all 15 tools · <span className="text-[#1673B8] font-extrabold">Pro Membership</span> for Cloud Save &amp; Official PDF Exports
+                      <span className="text-emerald-700 font-extrabold">100% Free On-Screen Use</span> across all 12 tools · <span className="text-[#1673B8] font-extrabold">Pro Membership</span> for Cloud Save &amp; Official PDF Exports
                     </p>
                   </div>
                   <button
@@ -6193,20 +6288,20 @@ export default function App() {
                     }}
                     className="text-xs font-extrabold text-[#1673B8] hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0 self-start sm:self-auto"
                   >
-                    <span>All 15 Tools (4 Categories)</span>
+                    <span>All 12 Tools</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                  {/* Tool 1: Food Lab & Process Calculators */}
+                  {/* Tool 1: Pearson Square & Production OEE */}
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveToolSection('lab-formula');
+                      setActiveToolSection('pearson-square');
                       setRoute({
                         name: 'tools',
-                        initialSection: 'lab-formula'
+                        initialSection: 'pearson-square'
                       });
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
@@ -6222,10 +6317,10 @@ export default function App() {
                         </span>
                       </div>
                       <h3 className="text-xs sm:text-sm font-extrabold text-[#1A2138] leading-snug pt-0.5">
-                        Lab &amp; Production Calculators
+                        Batch &amp; Production Calculators
                       </h3>
                       <p className="text-[11px] text-[#5A6C84] font-medium leading-snug line-clamp-1">
-                        Pearson Square, Molarity, Moisture &amp; OEE.
+                        Pearson Square &amp; Production Line OEE.
                       </p>
                     </div>
                     <span className="text-[11px] font-extrabold text-[#1673B8] inline-flex items-center gap-1">
@@ -6335,6 +6430,8 @@ export default function App() {
                 </div>
               </div>
 
+              {/* SECTION D–FOOTER: DESKTOP ONLY (MOBILE USES CLEAN 2x2 BLOCK LAUNCHER ABOVE) */}
+              <div className="hidden md:block space-y-6">
               {/* SECTION D: ACADEMY, CERTIFICATE VERIFICATION & SPECIALIST DIRECTORY (3 COLUMNS ON DESKTOP) */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
                 <button
@@ -6586,1066 +6683,9 @@ export default function App() {
                   handleNavigateWebsiteSection(sec);
                 }}
               />
+              </div>
             </div>
           )}
-
-          {/* ==================== 2. JOBS PAGE (/jobs) ==================== */}
-          {route.name === 'jobs' && Boolean(0) && (
-            <div className="space-y-3.5 px-0.5">
-              <div className="flex items-center justify-between pt-0.5">
-                <div>
-                  <h1 className="text-[16px] sm:text-[18px] font-extrabold text-[#1A2138] tracking-tight leading-snug">
-                    Browse Jobs
-                  </h1>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setJobSpecFilter('All');
-                    setJobCountryFilter('All');
-                    setJobCategoryFilter('All');
-                  }}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#1673B8] hover:underline transition-colors cursor-pointer"
-                >
-                  <span>Reset Filters</span>
-                </button>
-              </div>
-
-              {/* 2 Dropdowns: Country & Category */}
-              <div className="grid grid-cols-2 gap-2">
-                <div className="relative">
-                  <select
-                    value={jobCountryFilter}
-                    onChange={(e) => setJobCountryFilter(e.target.value)}
-                    aria-label="Filter by Country"
-                    className="w-full appearance-none pl-3 pr-7 py-2 rounded-xl bg-[#1673B8] text-white text-xs font-bold shadow-2xs focus:outline-none cursor-pointer truncate"
-                  >
-                    <option value="All">All Countries</option>
-                    {availableJobCountries.map((country) => (
-                      <option key={country} value={country}>
-                        {country}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-white stroke-[2.5] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-
-                <div className="relative">
-                  <select
-                    value={jobCategoryFilter}
-                    onChange={(e) => setJobCategoryFilter(e.target.value)}
-                    aria-label="Filter by Category"
-                    className={`w-full appearance-none pl-3 pr-7 py-2 rounded-xl text-xs font-bold border border-[#D2DEEA] focus:outline-none cursor-pointer truncate ${
-                      jobCategoryFilter !== 'All'
-                        ? 'bg-[#1673B8] text-white border-[#1673B8]'
-                        : 'bg-white text-[#1A2138]'
-                    }`}
-                  >
-                    <option value="All">All Categories</option>
-                    {availableJobCategories.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    className={`w-4 h-4 stroke-[2.5] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
-                      jobCategoryFilter !== 'All' ? 'text-white' : 'text-[#1A2138]'
-                    }`}
-                  />
-                </div>
-              </div>
-
-              {/* Jobs Card List (Responsive 2-column grid on desktop, 1-column on mobile) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
-                {visibleJobs.length === 0 ? (
-                  <div className="md:col-span-2 bg-white border border-[#D2DEEA] rounded-[22px] p-8 text-center text-gray-500 font-medium">
-                    No jobs match the selected filters.
-                  </div>
-                ) : (
-                  visibleJobs.map((job) => (
-                    <JobCard
-                      key={job.id}
-                      job={job}
-                      isApplied={appliedJobIds.includes(job.id)}
-                      onToggleApplied={handleToggleAppliedJob}
-                      onClick={(j) => {
-                        setRoute({ name: 'job-detail', jobId: j.id });
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                    />
-                  ))
-                )}
-              </div>
-              {hasMoreJobs && (
-                <div className="pt-2 flex justify-center">
-                  <button
-                    type="button"
-                    disabled={isLoadingMoreJobs}
-                    onClick={handleLoadMoreJobs}
-                    className="px-5 py-2.5 rounded-xl bg-white hover:bg-[#F0F6FC] border border-[#D2DEEA] text-[#1673B8] text-xs font-extrabold shadow-2xs transition-colors cursor-pointer disabled:opacity-60"
-                  >
-                    {isLoadingMoreJobs ? 'Loading more jobs...' : 'Load More Jobs'}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ==================== JOB DETAIL PAGE (/jobs/[id]) ==================== */}
-          {route.name === 'job-detail' &&
-            Boolean(0) &&
-            (() => {
-              const job =
-                jobs.find((j) => j.id === route.jobId) || activeJobs[0];
-              if (!job) return null;
-              const isApplied = appliedJobIds.includes(job.id);
-
-              // Auto-extract email, phone/WhatsApp, and links from job fields or text
-              const detectedEmail =
-                job.hrEmail ||
-                job.description?.match(
-                  /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
-                )?.[0] ||
-                job.requirements?.match(
-                  /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
-                )?.[0] ||
-                '';
-
-              const detectedPhone =
-                (job as any).contactPhone ||
-                (job as any).phone ||
-                job.description?.match(
-                  /(?:\+?92|0092|0)?\s?3\d{2}[ -]?\d{7}/
-                )?.[0] ||
-                job.requirements?.match(
-                  /(?:\+?92|0092|0)?\s?3\d{2}[ -]?\d{7}/
-                )?.[0] ||
-                '';
-
-              const detectedLink = extractSafeApplyUrl(
-                job.applyLink,
-                job.description,
-                job.requirements
-              );
-
-              const cleanJobCompany =
-                job.company &&
-                !/^verified food industry employer$/i.test(job.company.trim())
-                  ? job.company.trim()
-                  : '';
-
-              const emailSubject =
-                job.emailSubject ||
-                (cleanJobCompany
-                  ? `Application for ${job.title} — ${cleanJobCompany}`
-                  : `Application for ${job.title}`);
-
-              const displayCategory = job.category || job.specialization || '';
-              const displayCountry =
-                job.country ||
-                (job.location ? job.location.split(',').pop()?.trim() : '');
-
-              return (
-                <div className="bg-white border border-[#D2DEEA] rounded-[26px] p-5 shadow-sm space-y-4">
-                  <div className="flex items-start justify-between gap-3 border-b border-[#D2DEEA] pb-4">
-                    <div className="space-y-1">
-                      {/* Top tags: Unclickable Category & Country */}
-                      <div className="flex flex-wrap items-center gap-1.5 select-none cursor-default pointer-events-none">
-                        {displayCategory && (
-                          <span className="inline-block px-2.5 py-0.5 rounded-[8px] bg-[#EBF4FC] text-[#1A2138] text-[11px] font-bold cursor-default pointer-events-none">
-                            {displayCategory}
-                          </span>
-                        )}
-                        {displayCountry && (
-                          <span className="inline-block px-2.5 py-0.5 rounded-[8px] bg-[#F0F6FC] text-[#1673B8] text-[11px] font-bold cursor-default pointer-events-none">
-                            {displayCountry}
-                          </span>
-                        )}
-                      </div>
-                      <h1 className="text-[16.5px] sm:text-[19px] font-extrabold text-[#1A2138] leading-snug pt-1 break-words">
-                        {job.title}
-                      </h1>
-                    </div>
-
-                    {/* Share Job Button */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleShareOpportunity(
-                          job.title,
-                          job.location || displayCountry
-                            ? `Location: ${job.location || displayCountry}`
-                            : job.title
-                        )
-                      }
-                      className="px-3.5 py-1.5 rounded-full bg-[#EBF4FC] hover:bg-[#D2DEEA] text-[#1673B8] font-extrabold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 mt-0.5"
-                      title="Share this job opportunity"
-                    >
-                      {copiedId === 'share-link' ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                          <span>Copied!</span>
-                        </>
-                      ) : (
-                        <>
-                          <Share2 className="w-3.5 h-3.5 stroke-[2.4]" />
-                          <span>Share</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {/* Location & Experience Details */}
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="p-3.5 rounded-2xl bg-[#F0F6FC]">
-                      <div className="text-gray-500 flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5 text-[#1673B8]" />
-                        <span>Location</span>
-                      </div>
-                      <div className="font-bold text-gray-900 mt-0.5">
-                        {job.location || 'As mentioned in post'}
-                      </div>
-                    </div>
-
-                    <div className="p-3.5 rounded-2xl bg-[#F0F6FC]">
-                      <div className="text-gray-500 flex items-center gap-1">
-                        <Briefcase className="w-3.5 h-3.5 text-[#1673B8]" />
-                        <span>Experience &amp; Deadline</span>
-                      </div>
-                      <div className="font-bold text-gray-900 mt-0.5">
-                        {job.experienceRequired || 'As per post'}
-                        {job.expiryAt ? ` • Due ${job.expiryAt}` : ''}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Official Job Flyer Poster (When Shared as Picture) */}
-                  {job.flyerImageUrl && (
-                    <div className="rounded-2xl border border-[#D2DEEA] bg-[#F8FAFC] p-2.5 space-y-2">
-                      <div className="flex items-center justify-between px-1">
-                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#105E9A] flex items-center gap-1.5">
-                          <ImageIcon className="w-3.5 h-3.5" />
-                          <span>Official Job Poster / Flyer</span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFlyerLightboxUrl(job.flyerImageUrl || null)
-                          }
-                          className="text-[11px] font-extrabold text-[#1673B8] hover:underline cursor-pointer"
-                        >
-                          Tap to Zoom Full Poster
-                        </button>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFlyerLightboxUrl(job.flyerImageUrl || null)
-                        }
-                        className="w-full block rounded-xl overflow-hidden bg-white border border-[#D2DEEA] cursor-pointer"
-                      >
-                        <img
-                          src={job.flyerImageUrl}
-                          alt={`${job.title} Flyer Poster`}
-                          className="max-h-[440px] w-full object-contain mx-auto"
-                        />
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Full Job Description */}
-                  <div>
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1.5">
-                      Description
-                    </h2>
-                    <div className="text-sm text-gray-700 leading-relaxed whitespace-pre-line space-y-3">
-                      <p>{job.description}</p>
-                      {job.requirements && (
-                        <div className="pt-2">
-                          <h3 className="text-xs font-bold text-gray-600 uppercase tracking-wider mb-1">
-                            Requirements &amp; Qualifications:
-                          </h3>
-                          <p>{job.requirements}</p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* ==================== HOW TO APPLY BOX & VERIFICATION DISCLAIMER ==================== */}
-                  <div className="rounded-[22px] bg-[#F0F6FC] border-2 border-[#1673B8] p-4 space-y-3.5">
-                    <div className="flex items-center gap-2">
-                      <span className="w-8 h-8 rounded-xl bg-[#1673B8] text-white flex items-center justify-center shrink-0">
-                        <Mail className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <h3 className="text-sm font-extrabold text-[#1A2138]">
-                          How to Apply &amp; Verification Disclaimer
-                        </h3>
-                        <p className="text-[11px] text-[#1673B8] font-semibold">
-                          Official Application Guidelines
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Professional, Short & Precise Disclaimer */}
-                    <div className="space-y-2 text-xs text-gray-700 leading-relaxed bg-white/80 p-3 rounded-xl border border-[#D2DEEA]">
-                      <p>
-                        <strong>Disclaimer:</strong> We curate and share professional opportunities from credible food industry sources. However, it is each applicant&apos;s responsibility to independently verify all company, position, and location details before applying or attending an interview.
-                      </p>
-                      <p>
-                        <strong>How to Apply:</strong> Send your updated CV, academic credentials, and certifications directly to the contact email below, or apply through the official link if provided in the post.
-                      </p>
-                    </div>
-
-                    {/* Contact Details & Official Apply Link Box */}
-                    {(detectedEmail || detectedPhone || detectedLink) && (
-                      <div className="bg-white rounded-2xl p-3 border border-[#D2DEEA] space-y-2 text-xs">
-                        {detectedLink && (
-                          <div>
-                            <span className="text-[11px] font-bold uppercase text-gray-400 block">
-                              Official Online Application Link
-                            </span>
-                            <a
-                              href={detectedLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="font-extrabold text-[#1673B8] hover:underline break-all text-[13px] inline-flex items-center gap-1"
-                            >
-                              <span>{detectedLink}</span>
-                              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                            </a>
-                          </div>
-                        )}
-
-                        {detectedEmail && (
-                          <div
-                            className={
-                              detectedLink ? 'border-t border-[#D2DEEA] pt-2' : ''
-                            }
-                          >
-                            <span className="text-[11px] font-bold uppercase text-gray-400 block">
-                              Employer HR Contact Email
-                            </span>
-                            <span className="font-extrabold text-[#1A2138] select-all break-all text-[13px]">
-                              {detectedEmail}
-                            </span>
-                          </div>
-                        )}
-
-                        {detectedPhone && (
-                          <div
-                            className={
-                              detectedEmail || detectedLink
-                                ? 'border-t border-[#D2DEEA] pt-2'
-                                : ''
-                            }
-                          >
-                            <span className="text-[11px] font-bold uppercase text-gray-400 block">
-                              Contact / WhatsApp Number
-                            </span>
-                            <span className="font-extrabold text-[#1A2138] select-all text-[13px]">
-                              {detectedPhone}
-                            </span>
-                          </div>
-                        )}
-
-                        {emailSubject && detectedEmail && (
-                          <div className="border-t border-[#D2DEEA] pt-2">
-                            <span className="text-[11px] font-bold uppercase text-gray-400 block">
-                              Recommended Email Subject Line
-                            </span>
-                            <span className="font-bold text-[#105E9A] select-all text-xs">
-                              {emailSubject}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Dynamic Action Buttons */}
-                    <div className="space-y-2 pt-1">
-                      {detectedLink && (
-                        <a
-                          href={detectedLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
-                        >
-                          <ExternalLink className="w-4 h-4 stroke-[2.5] shrink-0" />
-                          <span>Apply Now (Open Official Application Link)</span>
-                        </a>
-                      )}
-
-                      {detectedEmail && (
-                        <button
-                          type="button"
-                          onClick={() => handleCopyText(detectedEmail, 'job-email')}
-                          className="w-full py-2.5 px-4 rounded-xl bg-[#1673B8] hover:bg-[#105E9A] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
-                        >
-                          {copiedId === 'job-email' ? (
-                            <>
-                              <Check className="w-4 h-4 stroke-[2.5]" />
-                              <span>Copied Contact Email!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-4 h-4" />
-                              <span>Copy Contact Email</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-
-                      {detectedPhone && (
-                        <button
-                          type="button"
-                          onClick={() => handleCopyText(detectedPhone, 'job-phone')}
-                          className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-[#F0F6FC] border-2 border-[#1673B8] text-[#1A2138] font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
-                        >
-                          {copiedId === 'job-phone' ? (
-                            <>
-                              <Check className="w-4 h-4 stroke-[2.5] text-[#1673B8]" />
-                              <span>Copied Contact Number!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Phone className="w-4 h-4 text-[#1673B8]" />
-                              <span>Copy Contact Number</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-
-                      {detectedLink && (
-                        <button
-                          type="button"
-                          onClick={() => handleCopyText(detectedLink, 'job-link')}
-                          className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-[#F0F6FC] border border-[#BBD6EE] text-[#1A2138] font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
-                        >
-                          {copiedId === 'job-link' ? (
-                            <>
-                              <Check className="w-4 h-4 stroke-[2.5] text-[#1673B8]" />
-                              <span>Copied Application Link!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-4 h-4 text-[#1673B8]" />
-                              <span>Copy Application Link</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Personal 'Mark as Applied' Checkbox (Preserved) */}
-                  <label className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#EBF4FC] border border-[#9AC2E6] cursor-pointer select-none">
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="checkbox"
-                        checked={isApplied}
-                        onChange={() => handleToggleAppliedJob(job.id)}
-                        className="w-5 h-5 accent-[#1673B8] rounded cursor-pointer"
-                      />
-                      <div>
-                        <div className="text-xs font-extrabold text-[#1A2138]">
-                          Mark as Applied
-                        </div>
-                        <div className="text-[11px] text-gray-600">
-                          Track your personal external submission locally
-                        </div>
-                      </div>
-                    </div>
-                    {isApplied && (
-                      <span className="px-2.5 py-1 rounded-full bg-[#1673B8] text-white text-[11px] font-extrabold">
-                        Applied ✓
-                      </span>
-                    )}
-                  </label>
-                </div>
-              );
-            })()}
-
-          {/* ==================== 3. SCHOLARSHIPS PAGE (/scholarships) ==================== */}
-          {route.name === 'scholarships' && Boolean(0) && (
-            <div className="space-y-3.5 px-0.5">
-              <div className="flex items-center justify-between pt-0.5">
-                <div>
-                  <h1 className="text-[16px] sm:text-[18px] font-extrabold text-[#1A2138] tracking-tight leading-snug">
-                    Scholarships for you
-                  </h1>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSchSpecFilter('All');
-                    setSchCountryFilter('All');
-                    setSchFundingFilter('All');
-                  }}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#1673B8] hover:underline transition-colors cursor-pointer shrink-0"
-                >
-                  <ListFilter className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>Reset</span>
-                </button>
-              </div>
-
-              {/* 2 Dropdowns: Country & Funding */}
-              <div className="grid grid-cols-2 gap-2">
-                <div className="relative">
-                  <select
-                    value={schCountryFilter}
-                    onChange={(e) => setSchCountryFilter(e.target.value)}
-                    aria-label="Filter by Country"
-                    className="w-full appearance-none pl-3 pr-6 py-2 rounded-xl bg-[#1673B8] text-white text-xs font-bold shadow-2xs focus:outline-none cursor-pointer truncate"
-                  >
-                    <option value="All">All Countries</option>
-                    {availableScholarshipCountries.map((country) => (
-                      <option key={country} value={country}>
-                        {country}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-white stroke-[2.5] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-
-                <div className="relative">
-                  <select
-                    value={schFundingFilter}
-                    onChange={(e) => setSchFundingFilter(e.target.value)}
-                    aria-label="Filter by Funding"
-                    className={`w-full appearance-none pl-3 pr-6 py-2 rounded-xl text-xs font-bold border border-[#D2DEEA] focus:outline-none cursor-pointer truncate ${
-                      schFundingFilter !== 'All'
-                        ? 'bg-[#1673B8] text-white border-[#1673B8]'
-                        : 'bg-white text-[#1A2138]'
-                    }`}
-                  >
-                    <option value="All">All Funding Types</option>
-                    <option value="Fellowships">Fellowships</option>
-                    <option value="International">International</option>
-                    <option value="Grants">Grants</option>
-                  </select>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 stroke-[2.5] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none ${
-                      schFundingFilter !== 'All' ? 'text-white' : 'text-[#1673B8]'
-                    }`}
-                  />
-                </div>
-              </div>
-
-              {/* Scholarships Card List (Responsive 2-column grid on desktop, 1-column on mobile) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-0.5">
-                {visibleScholarships.length === 0 ? (
-                  <div className="md:col-span-2 bg-white border border-[#D2DEEA] rounded-2xl p-6 text-center text-slate-500 font-medium text-xs">
-                    No scholarships match the selected filters.
-                  </div>
-                ) : (
-                  visibleScholarships.map((sch) => {
-                    const daysLeft = getDaysRemaining(sch.deadline);
-                    const isSaved = savedScholarshipIds.includes(sch.id);
-                    const isApplied = appliedScholarshipIds.includes(sch.id);
-
-                    const BadgeIcon =
-                      sch.fundingType === 'International'
-                        ? Globe
-                        : sch.fundingType === 'Grants'
-                        ? Trophy
-                        : GraduationCap;
-
-                    return (
-                      <div
-                        key={sch.id}
-                        className="bg-white border border-[#D2DEEA] hover:border-[#1673B8] rounded-2xl p-3.5 sm:p-4 shadow-2xs transition-all space-y-2.5"
-                      >
-                        {/* Top Row: Royal Blue Icon Box + Title & Organization */}
-                        <div className="flex items-start justify-between gap-2.5 border-b border-slate-100 pb-2.5">
-                          <div
-                            onClick={() => {
-                              setRoute({
-                                name: 'scholarship-detail',
-                                scholarshipId: sch.id
-                              });
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
-                            className="flex items-start gap-2.5 min-w-0 cursor-pointer flex-1"
-                          >
-                            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#F0F6FC] border border-[#D2DEEA] text-[#1673B8] flex items-center justify-center shrink-0">
-                              <BadgeIcon className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.2]" />
-                            </div>
-                            <div className="min-w-0 pt-0.5 flex-1">
-                              <h3 className="text-[14px] sm:text-[15px] font-extrabold text-[#1A2138] leading-snug break-words">
-                                {sch.title}
-                              </h3>
-                              <p className="text-[11.5px] sm:text-[12.5px] font-medium text-slate-600 mt-0.5 leading-snug break-words">
-                                {sch.organization}
-                              </p>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            title={
-                              isSaved ? 'Saved Scholarship' : 'Save Scholarship'
-                            }
-                            onClick={(e) =>
-                              handleToggleSavedScholarship(sch.id, e)
-                            }
-                            className="p-1.5 rounded-xl text-[#1673B8] hover:bg-[#F0F6FC] transition-colors shrink-0 cursor-pointer"
-                          >
-                            <Bookmark
-                              className={`w-4 h-4 stroke-[2.2] ${
-                                isSaved
-                                  ? 'fill-[#1673B8] text-[#1673B8]'
-                                  : 'text-[#1673B8]'
-                              }`}
-                            />
-                          </button>
-                        </div>
-
-                        {/* Middle Row: Unclickable Info Tags */}
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 pb-2.5 select-none cursor-default pointer-events-none"
-                        >
-                          <span className="px-2 py-0.5 rounded-md bg-[#F0F6FC] border border-[#D2DEEA] text-[#105E9A] text-[10.5px] font-bold inline-flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-[#1673B8] stroke-[2.2] shrink-0" />
-                            <span>{sch.country}</span>
-                          </span>
-
-                          <span className="px-2 py-0.5 rounded-md bg-[#F0F6FC] border border-[#D2DEEA] text-[#105E9A] text-[10.5px] font-bold inline-flex items-center gap-1">
-                            <GraduationCap className="w-3 h-3 text-[#1673B8] stroke-[2.2] shrink-0" />
-                            <span>{sch.fundingType}</span>
-                          </span>
-
-                          {isApplied && (
-                            <span className="px-2 py-0.5 rounded-md bg-[#1673B8] text-white text-[10px] font-bold inline-flex items-center gap-1">
-                              <Check className="w-3 h-3 stroke-[2.5] shrink-0" />
-                              <span>Applied</span>
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Attached Official Flyer Thumbnail Preview (If Shared via Image/WhatsApp) */}
-                        {sch.flyerImageUrl && (
-                          <div
-                            onClick={() => {
-                              setRoute({
-                                name: 'scholarship-detail',
-                                scholarshipId: sch.id
-                              });
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
-                            className="relative rounded-xl overflow-hidden border border-[#D2DEEA] bg-[#F8FAFC] cursor-pointer group"
-                          >
-                            <img
-                              src={sch.flyerImageUrl}
-                              alt={`${sch.title} Poster`}
-                              loading="lazy"
-                              className="w-full h-36 sm:h-40 object-cover object-top group-hover:scale-[1.01] transition-transform"
-                            />
-                            <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-[#1A2138]/85 text-white text-[10px] font-bold shadow-xs">
-                              Tap to View Poster
-                            </span>
-                          </div>
-                        )}
-
-                        {/* Bottom Row: Deadline + Royal Blue Button */}
-                        <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
-                          <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
-                            Deadline {sch.deadline} ({daysLeft}d left)
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRoute({
-                                name: 'scholarship-detail',
-                                scholarshipId: sch.id
-                              });
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
-                            className="px-3.5 py-1.5 rounded-xl bg-[#1673B8] hover:bg-[#105E9A] text-white text-[11.5px] font-bold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
-                          >
-                            See Details
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-              {hasMoreScholarships && (
-                <div className="pt-2 flex justify-center">
-                  <button
-                    type="button"
-                    disabled={isLoadingMoreScholarships}
-                    onClick={handleLoadMoreScholarships}
-                    className="px-5 py-2.5 rounded-xl bg-white hover:bg-[#F0F6FC] border border-[#D2DEEA] text-[#1673B8] text-xs font-extrabold shadow-2xs transition-colors cursor-pointer disabled:opacity-60"
-                  >
-                    {isLoadingMoreScholarships
-                      ? 'Loading more scholarships...'
-                      : 'Load More Scholarships'}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ==================== SCHOLARSHIP DETAIL PAGE (/scholarships/[id]) ==================== */}
-          {route.name === 'scholarship-detail' &&
-            Boolean(0) &&
-            (() => {
-              const sch =
-                scholarships.find((s) => s.id === route.scholarshipId) ||
-                activeScholarships[0];
-              if (!sch) return null;
-              const daysLeft = getDaysRemaining(sch.deadline);
-              const isApplied = appliedScholarshipIds.includes(sch.id);
-
-              // Auto-extract email, phone, and links from scholarship fields or text
-              const detectedEmail =
-                sch.hrEmail ||
-                sch.description?.match(
-                  /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
-                )?.[0] ||
-                sch.eligibility?.match(
-                  /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
-                )?.[0] ||
-                '';
-
-              const detectedPhone =
-                (sch as any).contactPhone ||
-                (sch as any).phone ||
-                sch.description?.match(
-                  /(?:\+?\d{1,3}[ -]?)?\(?\d{3,4}\)?[ -]?\d{3,4}[ -]?\d{3,4}/
-                )?.[0] ||
-                sch.eligibility?.match(
-                  /(?:\+?\d{1,3}[ -]?)?\(?\d{3,4}\)?[ -]?\d{3,4}[ -]?\d{3,4}/
-                )?.[0] ||
-                '';
-
-              const detectedLink = extractSafeApplyUrl(
-                sch.applyLink,
-                sch.description,
-                sch.eligibility
-              );
-
-              const emailSubject =
-                sch.emailSubject ||
-                `Scholarship Inquiry: ${sch.title} — ${sch.organization}`;
-
-              const displayFunding =
-                sch.fundingType || sch.specialization || 'Scholarship';
-              const displayCountry = sch.country || 'International';
-
-              return (
-                <div className="bg-white border border-[#D2DEEA] rounded-[26px] p-5 shadow-sm space-y-4">
-                  <div className="flex items-start justify-between gap-3 border-b border-[#D2DEEA] pb-4">
-                    <div className="space-y-1">
-                      {/* Top tags: Unclickable Funding Type & Country */}
-                      <div className="flex flex-wrap items-center gap-1.5 select-none cursor-default pointer-events-none">
-                        <span className="inline-block px-2.5 py-0.5 rounded-[8px] bg-[#EBF4FC] text-[#1A2138] text-[11px] font-bold cursor-default pointer-events-none">
-                          {displayFunding}
-                        </span>
-                        <span className="inline-block px-2.5 py-0.5 rounded-[8px] bg-[#F0F6FC] text-[#1673B8] text-[11px] font-bold cursor-default pointer-events-none">
-                          {displayCountry}
-                        </span>
-                      </div>
-                      <h1 className="text-[16.5px] sm:text-[19px] font-extrabold text-[#1A2138] leading-snug pt-1 break-words">
-                        {sch.title}
-                      </h1>
-                      <p className="text-[12.5px] sm:text-sm font-semibold text-gray-600 break-words">
-                        {sch.organization}
-                      </p>
-                    </div>
-
-                    {/* Share Scholarship Button */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleShareOpportunity(
-                          sch.title,
-                          `Organization: ${sch.organization} • Country: ${sch.country} • Deadline: ${sch.deadline}`
-                        )
-                      }
-                      className="px-3.5 py-1.5 rounded-full bg-[#EBF4FC] hover:bg-[#D2DEEA] text-[#1673B8] font-extrabold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 mt-0.5"
-                      title="Share this scholarship"
-                    >
-                      {copiedId === 'share-link' ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                          <span>Copied!</span>
-                        </>
-                      ) : (
-                        <>
-                          <Share2 className="w-3.5 h-3.5 stroke-[2.4]" />
-                          <span>Share</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {/* Country & Deadline Countdown Cards */}
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="p-3.5 rounded-2xl bg-[#F0F6FC]">
-                      <div className="text-gray-500">Host Country</div>
-                      <div className="font-bold text-gray-900 mt-0.5">
-                        {sch.country || 'International'}
-                      </div>
-                    </div>
-                    <div className="p-3.5 rounded-2xl bg-[#EBF4FC] border border-[#D2DEEA]">
-                      <div className="text-[#105E9A]">Deadline Countdown</div>
-                      <div className="font-bold text-[#1A2138] mt-0.5 tabular-nums">
-                        {sch.deadline} ({daysLeft}d left)
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Official Scholarship Poster (When Shared as Picture) */}
-                  {sch.flyerImageUrl && (
-                    <div className="rounded-2xl border border-[#D2DEEA] bg-[#F8FAFC] p-2.5 space-y-2">
-                      <div className="flex items-center justify-between px-1">
-                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#105E9A] flex items-center gap-1.5">
-                          <ImageIcon className="w-3.5 h-3.5" />
-                          <span>Official Scholarship Poster / Flyer</span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFlyerLightboxUrl(sch.flyerImageUrl || null)
-                          }
-                          className="text-[11px] font-extrabold text-[#1673B8] hover:underline cursor-pointer"
-                        >
-                          Tap to Zoom Full Poster
-                        </button>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFlyerLightboxUrl(sch.flyerImageUrl || null)
-                        }
-                        className="w-full block rounded-xl overflow-hidden bg-white border border-[#D2DEEA] cursor-pointer"
-                      >
-                        <img
-                          src={sch.flyerImageUrl}
-                          alt={`${sch.title} Scholarship Poster`}
-                          className="max-h-[440px] w-full object-contain mx-auto"
-                        />
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Description Section */}
-                  <div>
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1.5">
-                      Description
-                    </h2>
-                    <div className="text-sm text-gray-700 leading-relaxed whitespace-pre-line space-y-3">
-                      <p>{sch.description}</p>
-                      {sch.eligibility && (
-                        <div className="pt-2">
-                          <h3 className="text-xs font-bold text-gray-600 uppercase tracking-wider mb-1">
-                            Eligibility Criteria:
-                          </h3>
-                          <p>{sch.eligibility}</p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* ==================== HOW TO APPLY BOX & VERIFICATION DISCLAIMER ==================== */}
-                  <div className="rounded-[22px] bg-[#F0F6FC] border-2 border-[#1673B8] p-4 space-y-3.5">
-                    <div className="flex items-center gap-2">
-                      <span className="w-8 h-8 rounded-xl bg-[#1673B8] text-white flex items-center justify-center shrink-0">
-                        <Mail className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <h3 className="text-sm font-extrabold text-[#1A2138]">
-                          How to Apply &amp; Verification Disclaimer
-                        </h3>
-                        <p className="text-[11px] text-[#1673B8] font-semibold">
-                          Official Application Guidelines
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Professional English Disclaimer & Application Instructions */}
-                    <div className="space-y-2 text-xs text-gray-700 leading-relaxed bg-white/80 p-3 rounded-xl border border-[#D2DEEA]">
-                      <p>
-                        <strong>Disclaimer:</strong> We curate and share authentic, verified scholarship opportunities from reputable academic and research institutions. However, it is each individual applicant&apos;s responsibility to independently verify all eligibility requirements, institution credentials, and official deadlines before applying.
-                      </p>
-                      <p>
-                        <strong>How to Apply:</strong> Prepare your academic transcripts, CV, and required documentation, then submit directly to the admissions contact email below or apply via the official institution link as per instructions.
-                      </p>
-                    </div>
-
-                    {/* Contact & Official Apply Link Details Box */}
-                    {(detectedEmail || detectedPhone || detectedLink) && (
-                      <div className="bg-white rounded-2xl p-3 border border-[#D2DEEA] space-y-2 text-xs">
-                        {detectedLink && (
-                          <div>
-                            <span className="text-[11px] font-bold uppercase text-gray-400 block">
-                              Official Scholarship Application Portal
-                            </span>
-                            <a
-                              href={detectedLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="font-extrabold text-[#1673B8] hover:underline break-all text-[13px] inline-flex items-center gap-1"
-                            >
-                              <span>{detectedLink}</span>
-                              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                            </a>
-                          </div>
-                        )}
-
-                        {detectedEmail && (
-                          <div
-                            className={
-                              detectedLink ? 'border-t border-[#D2DEEA] pt-2' : ''
-                            }
-                          >
-                            <span className="text-[11px] font-bold uppercase text-gray-400 block">
-                              Admissions / Coordinator Email
-                            </span>
-                            <span className="font-extrabold text-[#1A2138] select-all break-all text-[13px]">
-                              {detectedEmail}
-                            </span>
-                          </div>
-                        )}
-
-                        {detectedPhone && (
-                          <div
-                            className={
-                              detectedEmail || detectedLink
-                                ? 'border-t border-[#D2DEEA] pt-2'
-                                : ''
-                            }
-                          >
-                            <span className="text-[11px] font-bold uppercase text-gray-400 block">
-                              Contact / Coordinator Number
-                            </span>
-                            <span className="font-extrabold text-[#1A2138] select-all text-[13px]">
-                              {detectedPhone}
-                            </span>
-                          </div>
-                        )}
-
-                        {emailSubject && detectedEmail && (
-                          <div className="border-t border-[#D2DEEA] pt-2">
-                            <span className="text-[11px] font-bold uppercase text-gray-400 block">
-                              Recommended Email Subject Line
-                            </span>
-                            <span className="font-bold text-[#105E9A] select-all text-xs">
-                              {emailSubject}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Dynamic Action Buttons */}
-                    <div className="space-y-2 pt-1">
-                      {detectedLink && (
-                        <a
-                          href={detectedLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
-                        >
-                          <ExternalLink className="w-4 h-4 stroke-[2.5] shrink-0" />
-                          <span>Apply Now (Open Official Scholarship Link)</span>
-                        </a>
-                      )}
-
-                      {detectedEmail && (
-                        <button
-                          type="button"
-                          onClick={() => handleCopyText(detectedEmail, 'sch-email')}
-                          className="w-full py-2.5 px-4 rounded-xl bg-[#1673B8] hover:bg-[#105E9A] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
-                        >
-                          {copiedId === 'sch-email' ? (
-                            <>
-                              <Check className="w-4 h-4 stroke-[2.5]" />
-                              <span>Copied Contact Email!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-4 h-4" />
-                              <span>Copy Contact Email</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-
-                      {detectedPhone && (
-                        <button
-                          type="button"
-                          onClick={() => handleCopyText(detectedPhone, 'sch-phone')}
-                          className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-[#F0F6FC] border-2 border-[#1673B8] text-[#1A2138] font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
-                        >
-                          {copiedId === 'sch-phone' ? (
-                            <>
-                              <Check className="w-4 h-4 stroke-[2.5] text-[#1673B8]" />
-                              <span>Copied Contact Number!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Phone className="w-4 h-4 text-[#1673B8]" />
-                              <span>Copy Contact Number</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-
-                      {detectedLink && (
-                        <button
-                          type="button"
-                          onClick={() => handleCopyText(detectedLink, 'sch-link')}
-                          className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-[#F0F6FC] border border-[#BBD6EE] text-[#1A2138] font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
-                        >
-                          {copiedId === 'sch-link' ? (
-                            <>
-                              <Check className="w-4 h-4 stroke-[2.5] text-[#1673B8]" />
-                              <span>Copied Official Link!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-4 h-4 text-[#1673B8]" />
-                              <span>Copy Application Link</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Personal 'Mark as Applied' Checkbox (Preserved) */}
-                  <label className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#EBF4FC] border border-[#9AC2E6] cursor-pointer select-none">
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="checkbox"
-                        checked={isApplied}
-                        onChange={() => handleToggleAppliedScholarship(sch.id)}
-                        className="w-5 h-5 accent-[#1673B8] rounded cursor-pointer"
-                      />
-                      <div>
-                        <div className="text-xs font-extrabold text-[#1A2138]">
-                          Mark as Applied
-                        </div>
-                        <div className="text-[11px] text-gray-600">
-                          Track your scholarship application status locally
-                        </div>
-                      </div>
-                    </div>
-                    {isApplied && (
-                      <span className="px-2.5 py-1 rounded-full bg-[#1673B8] text-white text-[11px] font-extrabold">
-                        Applied ✓
-                      </span>
-                    )}
-                  </label>
-                </div>
-              );
-            })()}
 
           {/* ==================== 4. GLOBAL PORTAL SEARCH PAGE (/search) ==================== */}
           {route.name === 'search' && (
@@ -8595,172 +7635,6 @@ export default function App() {
                 </div>
               )}
 
-              {/* TAB 3: JOBS & SCHOLARSHIPS CLOUD STORAGE */}
-              {adminTab === 'opportunities' && (
-                <form
-                  onSubmit={handleAdminPublishOpportunity}
-                  className="bg-white border border-[#D2DEEA] rounded-[24px] p-5 shadow-xs space-y-3"
-                >
-                  <h2 className="text-base font-extrabold text-[#1A2138]">
-                    Store New Job or Scholarship in Cloud Database
-                  </h2>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAdminOppType('job');
-                        setAdminOppCat('Quality & Safety');
-                      }}
-                      className={`py-2 rounded-xl text-xs font-extrabold border cursor-pointer ${
-                        adminOppType === 'job'
-                          ? 'bg-[#1673B8] text-white border-[#1673B8]'
-                          : 'bg-[#F0F6FC] text-[#1A2138] border-[#D2DEEA]'
-                      }`}
-                    >
-                      + New Job ({jobs.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAdminOppType('scholarship');
-                        setAdminOppCat('Fellowships');
-                      }}
-                      className={`py-2 rounded-xl text-xs font-extrabold border cursor-pointer ${
-                        adminOppType === 'scholarship'
-                          ? 'bg-[#1673B8] text-white border-[#1673B8]'
-                          : 'bg-[#F0F6FC] text-[#1A2138] border-[#D2DEEA]'
-                      }`}
-                    >
-                      + New Scholarship ({scholarships.length})
-                    </button>
-                  </div>
-
-                  <input
-                    type="text"
-                    required
-                    value={adminOppTitle}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setAdminOppTitle(val);
-                      if (adminOppType === 'job' && val.trim()) {
-                        setAdminOppCat(val.trim().slice(0, 40));
-                      }
-                    }}
-                    placeholder={
-                      adminOppType === 'job'
-                        ? 'Job Title (e.g. QA/QC Executive — Auto-creates Tag)'
-                        : 'Scholarship Title (e.g. MSc Food Science Fellowship)'
-                    }
-                    className="w-full px-3 py-2 rounded-xl bg-[#F0F6FC] text-xs font-semibold"
-                  />
-
-                  {adminOppType === 'job' && (
-                    <div className="space-y-1.5 p-2.5 rounded-xl bg-[#F0F6FC] border border-[#D2DEEA]">
-                      <label className="block text-[11px] font-extrabold text-[#1A2138]">
-                        Job Tag (Auto-Created from Job Title or Type Any Custom Tag):
-                      </label>
-                      <input
-                        type="text"
-                        value={adminOppCat}
-                        onChange={(e) => setAdminOppCat(e.target.value)}
-                        placeholder="Type custom tag or pick below (e.g. Dairy QA, Food Safety)..."
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#D2DEEA] text-xs font-bold text-[#1A2138]"
-                      />
-                      <div className="flex flex-wrap gap-1 pt-0.5">
-                        {[
-                          'Quality & Safety',
-                          'R&D Lab',
-                          'Production',
-                          'QA/QC',
-                          'Food Safety',
-                          'Dairy',
-                          'Bakery',
-                          'Microbiology'
-                        ].map((t) => (
-                          <button
-                            key={t}
-                            type="button"
-                            onClick={() => setAdminOppCat(t)}
-                            className={`px-2 py-0.5 rounded-md text-[10.5px] font-extrabold cursor-pointer ${
-                              adminOppCat === t
-                                ? 'bg-[#1673B8] text-white'
-                                : 'bg-white border border-[#D2DEEA] text-[#1A2138]'
-                            }`}
-                          >
-                            {t}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <input
-                    type="text"
-                    required
-                    value={adminOppOrg}
-                    onChange={(e) => setAdminOppOrg(e.target.value)}
-                    placeholder={
-                      adminOppType === 'job'
-                        ? 'Company Name (e.g. Engro Foods)'
-                        : 'University / Organization'
-                    }
-                    className="w-full px-3 py-2 rounded-xl bg-[#F0F6FC] text-xs font-semibold"
-                  />
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      value={adminOppCountry}
-                      onChange={(e) => setAdminOppCountry(e.target.value)}
-                      placeholder="Country (e.g. Pakistan / UAE)"
-                      className="w-full px-3 py-2 rounded-xl bg-[#F0F6FC] text-xs font-semibold"
-                    />
-                    <input
-                      type="text"
-                      value={adminOppExpOrDeadline}
-                      onChange={(e) => setAdminOppExpOrDeadline(e.target.value)}
-                      placeholder={
-                        adminOppType === 'job'
-                          ? 'Experience (e.g. 2+ Years)'
-                          : 'Deadline (YYYY-MM-DD)'
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-[#F0F6FC] text-xs font-semibold"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="email"
-                      value={adminOppEmail}
-                      onChange={(e) => setAdminOppEmail(e.target.value)}
-                      placeholder="Contact HR / Admissions Email"
-                      className="w-full px-3 py-2 rounded-xl bg-[#F0F6FC] text-xs font-semibold"
-                    />
-                    <input
-                      type="text"
-                      value={adminOppLink}
-                      onChange={(e) => setAdminOppLink(e.target.value)}
-                      placeholder="Official Apply Link (https://...)"
-                      className="w-full px-3 py-2 rounded-xl bg-[#F0F6FC] text-xs font-semibold"
-                    />
-                  </div>
-
-                  <textarea
-                    rows={3}
-                    value={adminOppDesc}
-                    onChange={(e) => setAdminOppDesc(e.target.value)}
-                    placeholder="Full description, eligibility, and application instructions..."
-                    className="w-full px-3 py-2 rounded-xl bg-[#F0F6FC] text-xs font-semibold"
-                  />
-
-                  <button
-                    type="submit"
-                    className="w-full py-3 px-4 rounded-2xl bg-[#1673B8] hover:bg-[#105E9A] text-white text-xs font-extrabold cursor-pointer"
-                  >
-                    Save &amp; Publish to Cloud Database
-                  </button>
-                </form>
-              )}
             </div>
           )}
           </div>
@@ -9019,16 +7893,16 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => {
-                                setActiveToolSection('lab-formula');
+                                setActiveToolSection('pearson-square');
                                 setRoute({
                                   name: 'tools',
-                                  initialSection: 'lab-formula'
+                                  initialSection: 'pearson-square'
                                 });
                                 window.scrollTo({ top: 0, behavior: 'smooth' });
                               }}
                               className="hover:text-white transition-colors cursor-pointer"
                             >
-                              QA/QC Food Lab Calculators
+                              Pearson Square &amp; OEE Calculators
                             </button>
                           </li>
                           <li>
@@ -9271,7 +8145,7 @@ export default function App() {
                       Account Registration Required Before Activating Paid Membership
                     </div>
                     <p className="text-[11.5px] text-amber-800 leading-relaxed">
-                      All learning modules, calculators, jobs, scholarships, and unlimited practice exams work without login. Please sign in or register a free account first so your Paid Membership links to your profile.
+                      All learning modules, calculators, and unlimited practice exams work without login. Please sign in or register a free account first so your Paid Membership links to your profile.
                     </p>
                     <button
                       type="button"
@@ -9398,13 +8272,13 @@ export default function App() {
                     <li className="flex items-start gap-2 bg-white p-2.5 rounded-xl border border-[#D2DEEA]">
                       <CheckCircle2 className="w-4 h-4 text-[#1673B8] shrink-0 mt-0.5" />
                       <span className="min-w-0">
-                        <strong className="text-[#1A2138]">Industrial Calculators Directory &amp; PDFs:</strong> Save custom chemicals/products/batches and export official PDFs in Pearson Square, Sanitizer, Molarity, Moisture &amp; OEE tools.
+                        <strong className="text-[#1A2138]">Industrial Calculators Directory &amp; PDFs:</strong> Save custom products/batches and export official PDFs in Pearson Square &amp; Production OEE tools.
                       </span>
                     </li>
                     <li className="flex items-start gap-2 bg-white p-2.5 rounded-xl border border-[#D2DEEA]">
                       <CheckCircle2 className="w-4 h-4 text-[#1673B8] shrink-0 mt-0.5" />
                       <span className="min-w-0">
-                        <strong className="text-[#1A2138]">Clinical Nutrition &amp; Cover Letter PDFs:</strong> Save patient clinical diet plans, export Clinical Nutrition PDFs, and download Job/Scholarship Cover Letter PDFs.
+                        <strong className="text-[#1A2138]">Clinical Nutrition &amp; Cover Letter PDFs:</strong> Save patient clinical diet plans, export Clinical Nutrition PDFs, and download ATS Resume &amp; Cover Letter PDFs.
                       </span>
                     </li>
                     <li className="flex items-start gap-2 bg-white p-2.5 rounded-xl border border-[#D2DEEA] sm:col-span-2">
@@ -10078,7 +8952,7 @@ export default function App() {
               </div>
 
               <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                Install <strong>Food Science Portal</strong> directly on your phone home screen for offline tools, instant job notifications, and synchronized access across Android, iPhone, and Desktop.
+                Install <strong>Food Science Portal</strong> directly on your phone home screen for offline tools, course certificates, and synchronized access across Android, iPhone, and Desktop.
               </p>
 
               {installStatusMessage && (
@@ -10267,34 +9141,6 @@ export default function App() {
               monthlyFeeUsd={liveGateway.monthlyFeeUsd}
               yearlyFeeUsd={liveGateway.yearlyFeeUsd}
               yearlyDiscountPct={liveGateway.yearlyDiscountPct}
-            />
-          </Suspense>
-        )}
-
-        {/* SHARED PICTURE TO JOB / SCHOLARSHIP PUBLISHER MODAL (PWA Share Target) */}
-        {showShareTargetModal && (
-          <Suspense fallback={null}>
-            <ShareTargetModal
-              isOpen={showShareTargetModal}
-              initialDraft={shareTargetDraft}
-              initialSection={shareTargetInitialSection}
-              storageConfig={storageConfig}
-              isSignedIn={Boolean(authUser)}
-              isUserAdmin={Boolean(isUserAdmin)}
-              onClose={() => {
-                setShowShareTargetModal(false);
-                setShareTargetDraft(null);
-              }}
-              onOpenAuthModal={() => setShowGuestAuthModal(true)}
-              onPublish={handlePublishFlyerOpportunity}
-              onNavigateToPublished={(id, sec) => {
-                setRoute(
-                  sec === 'scholarship'
-                    ? { name: 'scholarship-detail', scholarshipId: id }
-                    : { name: 'job-detail', jobId: id }
-                );
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
             />
           </Suspense>
         )}
